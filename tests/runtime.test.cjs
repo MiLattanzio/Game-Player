@@ -263,6 +263,141 @@ test("missing plugin data stays missing and backup operations use its own filena
   assert.equal(files.get("config.rpgsave"), config);
 });
 
+test("chained MV resolvers can use the global singleton with string save IDs", () => {
+  const shared = '{"switches":[null,true],"variables":[null,7]}';
+  const { c, storage, files } = runtime("MV", {
+    files: { "shared.rpgsave": LZString.compressToBase64(shared) },
+  });
+  pluginSavePaths(storage);
+  const directory = storage.localFileDirectoryPath;
+  const original = storage.localFilePath;
+  const sharedPath = function (id) {
+    assert.equal(this, storage);
+    return id === "Shared"
+      ? c.StorageManager.localFileDirectoryPath() + "shared.rpgsave"
+      : original.call(this, id);
+  };
+  storage.localFilePath = function (id) {
+    return id === "Mirror"
+      ? this.localFileDirectoryPath() + "mirror.rpgsave"
+      : sharedPath.call(this, id);
+  };
+  assert.equal(storage.load("Shared"), shared);
+  storage.save(-1, '{"volume":80}');
+  storage.save(1, '{"gold":12}');
+  storage.save("Mirror", '{"chapter":3}');
+  storage.backup("Shared");
+  assert.equal(storage.backupExists("Shared"), true);
+  storage.remove("Shared");
+  assert.equal(storage.exists("Shared"), false);
+  c.NativeSaves.restore = (key) => {
+    assert.equal(key, "shared.rpgsave");
+    files.set(key, files.get(key + ".bak"));
+    return '{"ok":true}';
+  };
+  storage.restoreBackup("Shared");
+  assert.equal(storage.load("Shared"), shared);
+  storage.save("Shared", '{"switches":[null,false]}');
+  assert.equal(storage.load("Shared"), '{"switches":[null,false]}');
+  assert.equal(storage.load("Mirror"), '{"chapter":3}');
+  assert.equal(storage.load(-1), '{"volume":80}');
+  assert.equal(storage.load(1), '{"gold":12}');
+  assert.equal(storage.localFileDirectoryPath, directory);
+  assert.equal(c.require, undefined);
+});
+
+test("MV restores directory descriptors after resolver and bridge failures", () => {
+  const { c, storage, files } = runtime("MV");
+  const directory = {
+    get() {
+      throw new Error("desktop getter requested");
+    },
+    set: undefined,
+    configurable: true,
+    enumerable: false,
+  };
+  Object.defineProperty(storage, "localFileDirectoryPath", directory);
+  storage.localFilePath = function () {
+    assert.equal(storage.localFileDirectoryPath(), "");
+    throw new Error("resolver failed");
+  };
+  assert.throws(() => storage.save("Shared", "{}"), /resolver failed/);
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
+    directory,
+  );
+  assert.equal(files.size, 0);
+  storage.localFilePath = () => "../invalid.rpgsave";
+  assert.throws(() => storage.save("Shared", "{}"), /Nome salvataggio/);
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
+    directory,
+  );
+  assert.equal(files.size, 0);
+  storage.localFilePath = () =>
+    storage.localFileDirectoryPath() + "shared.rpgsave";
+  for (const method of ["read", "write"]) {
+    c.NativeSaves[method] = () => {
+      assert.deepEqual(
+        Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
+        directory,
+      );
+      return '{"ok":false,"error":"bridge failed"}';
+    };
+  }
+  assert.throws(() => storage.load("Shared"), /bridge failed/);
+  assert.throws(() => storage.save("Shared", "{}"), /bridge failed/);
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
+    directory,
+  );
+});
+
+test("nested MV filename resolution restores each enclosing directory scope", () => {
+  const { storage } = runtime("MV", {
+    files: { "inner.rpgsave": LZString.compressToBase64('{"ready":true}') },
+  });
+  pluginSavePaths(storage);
+  const directory = storage.localFileDirectoryPath;
+  storage.localFilePath = function (id) {
+    assert.equal(this, storage);
+    const enclosing = storage.localFileDirectoryPath;
+    if (id === "Outer") {
+      assert.equal(storage.load("Inner"), '{"ready":true}');
+      assert.equal(storage.localFileDirectoryPath, enclosing);
+    }
+    return storage.localFileDirectoryPath() + id.toLowerCase() + ".rpgsave";
+  };
+  storage.save("Outer", '{"ready":true}');
+  assert.equal(storage.load("Outer"), '{"ready":true}');
+  assert.equal(storage.localFileDirectoryPath, directory);
+});
+
+test("MV resolution restores absent, inherited and nonconfigurable writable directory methods", () => {
+  const { storage } = runtime("MV");
+  storage.localFilePath = () =>
+    storage.localFileDirectoryPath() + "shared.rpgsave";
+  storage.save("Shared", "{}");
+  assert.equal(Object.hasOwn(storage, "localFileDirectoryPath"), false);
+  const parent = { localFileDirectoryPath: () => "/desktop/" };
+  Object.setPrototypeOf(storage, parent);
+  storage.save("Shared", "{}");
+  assert.equal(Object.hasOwn(storage, "localFileDirectoryPath"), false);
+  assert.equal(storage.localFileDirectoryPath, parent.localFileDirectoryPath);
+  const directory = {
+    value: parent.localFileDirectoryPath,
+    writable: true,
+    enumerable: false,
+    configurable: false,
+  };
+  Object.defineProperty(storage, "localFileDirectoryPath", directory);
+  storage.save("Shared", "{}");
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
+    directory,
+  );
+});
+
 test("plugin filename changes are read dynamically and unsafe paths are rejected", () => {
   const { storage, files } = runtime("MV");
   storage.save(-1, '{"keep":true}');
@@ -403,6 +538,204 @@ test("animation compatibility does not change MZ or inactive plugins", () => {
     c.Game_Temp.prototype.drill_COAS_preloadInit = original;
     c.GamePlayer.install();
     assert.equal(c.Game_Temp.prototype.drill_COAS_preloadInit, original);
+  }
+});
+
+function animationDecorator(c) {
+  const requests = [],
+    bitmaps = new Map();
+  c.Drill_COAS_SpriteDecorator = function (controller, parent) {
+    this._drill_controller = controller;
+    this._drill_parents = [parent];
+    this._drill_parentBitmapTank = [parent.bitmap];
+    this.drill_initSprite();
+  };
+  c.ImageManager = {
+    loadBitmap(...args) {
+      requests.push(args);
+      const key = JSON.stringify(args);
+      if (!bitmaps.has(key))
+        bitmaps.set(key, {
+          ready: false,
+          isReady() {
+            return this.ready;
+          },
+        });
+      return bitmaps.get(key);
+    },
+  };
+  const p = c.Drill_COAS_SpriteDecorator.prototype;
+  p.drill_initSprite = function () {
+    this._drill_COAS_stateBitmap =
+      this._drill_controller._drill_data.frames.map((name) =>
+        c.ImageManager.loadBitmap("img/sequence/", name, 0, true),
+      );
+    this._drill_COAS_actBitmap = [];
+  };
+  p.drill_COAS_isAllBitmapReady = function () {
+    return this._drill_COAS_stateBitmap
+      .concat(this._drill_COAS_actBitmap)
+      .every((b) => b.isReady());
+  };
+  p.drill_COAS_updateParentBitmap = function (argument) {
+    const data = this._drill_controller;
+    for (let i = 0; i < this._drill_parents.length; i++)
+      this._drill_parents[i].bitmap = data._drill_data.visible
+        ? c.ImageManager.loadBitmap(
+            data._drill_curBitmapPath,
+            data._drill_curBitmapName,
+            data._drill_curBitmapTint,
+            data._drill_curBitmapSmooth,
+          )
+        : this._drill_parentBitmapTank[i];
+    return argument;
+  };
+  return { requests, bitmaps, prototype: p };
+}
+function animationController() {
+  return {
+    _drill_data: {
+      visible: true,
+      waitForPreload: true,
+      frames: Array.from({ length: 3000 }, (_, i) => "frame" + i),
+    },
+    _drill_curBitmapPath: "img/sequence/",
+    _drill_curBitmapName: "frame0",
+    _drill_curBitmapTint: 20,
+    _drill_curBitmapSmooth: true,
+  };
+}
+test("restored animation sprites request only displayed frames and preserve their saved controllers", () => {
+  const { c } = runtime("MV");
+  c.Imported = { Drill_CoreOfActionSequence: true };
+  const { requests, bitmaps } = animationDecorator(c),
+    controller = animationController();
+  const saved = JSON.stringify(controller),
+    parent = { bitmap: { original: true } };
+  c.GamePlayer.install();
+  const decorator = new c.Drill_COAS_SpriteDecorator(controller, parent);
+  assert.equal(requests.length, 0);
+  assert.equal(decorator.drill_COAS_isAllBitmapReady(), true);
+  decorator.drill_COAS_updateParentBitmap();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0], ["img/sequence/", "frame0", 20, true]);
+  const first = [...bitmaps.values()][0];
+  first.ready = true;
+  assert.equal(
+    decorator.drill_COAS_updateParentBitmap("forwarded"),
+    "forwarded",
+  );
+  assert.equal(parent.bitmap, first);
+  assert.equal(JSON.stringify(controller), saved);
+  assert.equal(bitmaps.size, 1);
+});
+test("pending animation frames retain the last image and visibility restores the original bitmap", () => {
+  const { c } = runtime("MV");
+  c.Imported = { Drill_CoreOfActionSequence: true };
+  const { bitmaps } = animationDecorator(c),
+    controller = animationController(),
+    original = { original: true },
+    parent = { bitmap: original };
+  c.GamePlayer.install();
+  const decorator = new c.Drill_COAS_SpriteDecorator(controller, parent);
+  decorator.drill_COAS_updateParentBitmap();
+  assert.equal(parent.bitmap, original);
+  const first = [...bitmaps.values()][0];
+  first.ready = true;
+  decorator.drill_COAS_updateParentBitmap();
+  controller._drill_curBitmapName = "frame1";
+  decorator.drill_COAS_updateParentBitmap();
+  assert.equal(parent.bitmap, first);
+  const second = [...bitmaps.values()][1];
+  second.ready = true;
+  decorator.drill_COAS_updateParentBitmap();
+  assert.equal(parent.bitmap, second);
+  controller._drill_data.visible = false;
+  decorator.drill_COAS_updateParentBitmap();
+  assert.equal(parent.bitmap, original);
+  assert.equal(bitmaps.size, 2);
+});
+test("animation renderer adaptation installs after the boot adaptation without repeated wrappers", () => {
+  const { c } = runtime("MV");
+  c.Imported = { Drill_CoreOfActionSequence: true };
+  c.Utils.generateRuntimeId = () => 1;
+  c.Game_Temp = function () {};
+  c.Game_Temp.prototype.drill_COAS_preloadInit = function () {};
+  c.GamePlayer.install();
+  const { prototype } = animationDecorator(c);
+  c.GamePlayer.install();
+  const update = prototype.drill_COAS_updateParentBitmap;
+  c.GamePlayer.install();
+  assert.equal(prototype.drill_COAS_updateParentBitmap, update);
+  assert.equal(prototype.drill_initSprite._playerOnDemand, true);
+});
+test("animation renderer adaptation leaves other engines and unsupported interfaces untouched", () => {
+  for (const [engine, enabled, missing] of [
+    ["MZ", true, false],
+    ["MV", false, false],
+    ["MV", true, true],
+  ]) {
+    const { c } = runtime(engine);
+    c.Imported = { Drill_CoreOfActionSequence: enabled };
+    const { prototype } = animationDecorator(c);
+    if (missing) delete prototype.drill_COAS_isAllBitmapReady;
+    const initialize = prototype.drill_initSprite,
+      update = prototype.drill_COAS_updateParentBitmap;
+    c.GamePlayer.install();
+    assert.equal(prototype.drill_initSprite, initialize);
+    assert.equal(prototype.drill_COAS_updateParentBitmap, update);
+  }
+});
+
+test("image cache preloads from boot and event scripts use weak engine requests", () => {
+  const { c } = runtime("MV");
+  c.Imported = { Galv_ImageCache: true };
+  const requests = [];
+  let reserved = 0;
+  const required = () => ++reserved;
+  c.ImageManager = {
+    requestBitmap: (...args) => requests.push(args),
+    reserveSpecific: required,
+  };
+  c.Galv = {
+    CACHE: {
+      load(folder, name) {
+        c.ImageManager.reserveSpecific(name, folder);
+      },
+      loadOnBoot() {
+        this.load("pictures", "first");
+      },
+    },
+  };
+  const boot = c.Galv.CACHE.loadOnBoot;
+  c.GamePlayer.install();
+  c.Galv.CACHE.loadOnBoot();
+  for (let i = 0; i < 2000; i++) c.Galv.CACHE.load("sequence", "frame" + i);
+  c.Galv.CACHE.load("", "root");
+  assert.equal(reserved, 0);
+  assert.equal(requests.length, 2002);
+  assert.deepEqual(requests[0], ["img/pictures/", "first", 0, false]);
+  assert.deepEqual(requests.at(-1), ["img/", "root", 0, false]);
+  assert.equal(c.Galv.CACHE.loadOnBoot, boot);
+  assert.equal(c.ImageManager.reserveSpecific, required);
+  const load = c.Galv.CACHE.load;
+  c.GamePlayer.install();
+  assert.equal(c.Galv.CACHE.load, load);
+});
+
+test("image preload adaptation requires the supported MV plugin and request queue", () => {
+  for (const [engine, enabled, request] of [
+    ["MZ", true, true],
+    ["MV", false, true],
+    ["MV", true, false],
+  ]) {
+    const { c } = runtime(engine),
+      original = () => {};
+    c.Imported = { Galv_ImageCache: enabled };
+    c.Galv = { CACHE: { load: original } };
+    c.ImageManager = request ? { requestBitmap() {} } : {};
+    c.GamePlayer.install();
+    assert.equal(c.Galv.CACHE.load, original);
   }
 });
 
@@ -698,6 +1031,192 @@ test("texture upload adaptation is limited to the supported MV renderer", () => 
   ]) {
     const { current, original } = textureFixture(engine, version);
     assert.equal(current.updateTexture, original);
+  }
+});
+
+function resourceTextureFixture(
+  engine = "MZ",
+  version = "5.3.12",
+  limit = 4096,
+) {
+  const { c } = runtime(engine);
+  const uploads = [],
+    draws = [],
+    canvases = [];
+  class ImageResource {
+    constructor(source) {
+      this.source = source;
+    }
+    upload(renderer, texture, gpu, source) {
+      source = source || this.source;
+      uploads.push({
+        source,
+        size: [source.width, source.height],
+        logical: [texture.realWidth, texture.realHeight],
+        subImage:
+          gpu.width === texture.realWidth && gpu.height === texture.realHeight,
+        alphaMode: texture.alphaMode,
+      });
+      if (texture.fail) throw new Error("upload failed");
+      gpu.width = texture.realWidth;
+      gpu.height = texture.realHeight;
+      return true;
+    }
+  }
+  c.PIXI = {
+    VERSION: version,
+    ALPHA_MODES: { NPM: 0, UNPACK: 1, PMA: 2 },
+    resources: { BaseImageResource: ImageResource },
+  };
+  c.document.createElement = () => {
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext(type, options) {
+        assert.equal(type, "2d");
+        assert.equal(options.willReadFrequently, true);
+        return { drawImage: (...args) => draws.push(args) };
+      },
+    };
+    canvases.push(canvas);
+    return canvas;
+  };
+  const renderer = {
+    CONTEXT_UID: 3,
+    gl: { TEXTURE_2D: 3553, MAX_TEXTURE_SIZE: 3379, getParameter: () => limit },
+    texture: { managedTextures: [] },
+  };
+  c.Graphics = { app: { renderer } };
+  const original = ImageResource.prototype.upload;
+  function texture(width = 5000, height = 4800) {
+    const source = {
+      width,
+      height,
+      naturalWidth: width,
+      naturalHeight: height,
+    };
+    return {
+      resource: new ImageResource(source),
+      realWidth: width,
+      realHeight: height,
+      width,
+      height,
+      target: 3553,
+      scaleMode: 1,
+      alphaMode: 1,
+      _glTextures: { 3: { width, height, dirtyId: 0 } },
+    };
+  }
+  return {
+    c,
+    renderer,
+    ImageResource,
+    original,
+    uploads,
+    draws,
+    canvases,
+    texture,
+  };
+}
+
+test("MZ atlas uploads preserve geometry, alpha and sources within a bounded memory budget", () => {
+  const { c, renderer, texture, uploads, draws, canvases } =
+    resourceTextureFixture();
+  c.GamePlayer.install();
+  const t = texture();
+  const source = t.resource.source,
+    gpu = t._glTextures[3];
+  assert.equal(t.resource.upload(renderer, t, gpu), true);
+  assert.deepEqual(uploads[0].size, [2048, 1966]);
+  assert.deepEqual(uploads[0].logical, [5000, 4800]);
+  assert.equal(uploads[0].subImage, false);
+  assert.equal(uploads[0].alphaMode, 1);
+  assert.deepEqual([gpu.width, gpu.height], [2048, 1966]);
+  assert.equal(t.resource.source, source);
+  assert.deepEqual(draws[0], [source, 0, 0, 2048, 1966]);
+  assert.deepEqual([canvases[0].width, canvases[0].height], [1, 1]);
+  t.fail = true;
+  assert.throws(() => t.resource.upload(renderer, t, gpu), /upload failed/);
+  assert.equal(t.resource.source, source);
+  assert.deepEqual([t.width, t.height], [5000, 4800]);
+  assert.deepEqual([canvases[0].width, canvases[0].height], [1, 1]);
+});
+
+test("MZ repairs rejected atlas uploads once and handles new renderer contexts", () => {
+  const { c, renderer, texture, ImageResource, uploads } =
+    resourceTextureFixture();
+  const large = texture(),
+    small = texture(128, 128);
+  const renderTarget = {
+    realWidth: 5000,
+    realHeight: 5000,
+    resource: null,
+    _glTextures: { 3: { dirtyId: 0 } },
+  };
+  renderer.texture.managedTextures.push(large, small, renderTarget);
+  c.GamePlayer.install();
+  assert.equal(large._glTextures[3].dirtyId, -1);
+  assert.equal(small._glTextures[3].dirtyId, 0);
+  assert.equal(renderTarget._glTextures[3].dirtyId, 0);
+  const wrapped = ImageResource.prototype.upload;
+  large._glTextures[3].dirtyId = 0;
+  c.GamePlayer.install();
+  assert.equal(ImageResource.prototype.upload, wrapped);
+  assert.equal(large._glTextures[3].dirtyId, 0);
+  const next = {
+    gl: { TEXTURE_2D: 3553, MAX_TEXTURE_SIZE: 3379, getParameter: () => 1024 },
+  };
+  large.resource.upload(next, large, {});
+  assert.deepEqual(uploads[0].size, [1024, 983]);
+});
+
+test("MZ resizes explicit bitmap sources and preserves supported resource upload paths", () => {
+  const { c, renderer, texture, uploads, canvases } = resourceTextureFixture();
+  c.GamePlayer.install();
+  const t = texture(),
+    bitmap = { width: 6000, height: 3000 };
+  t.resource.upload(renderer, t, {}, bitmap);
+  assert.deepEqual(uploads[0].size, [2048, 1024]);
+  const small = texture(4096, 4096);
+  small.resource.upload(renderer, small, small._glTextures[3]);
+  assert.equal(uploads[1].source, small.resource.source);
+  const cube = texture();
+  cube.target = 34067;
+  cube.resource.upload(renderer, cube, {});
+  assert.equal(uploads[2].source, cube.resource.source);
+  assert.equal(canvases.length, 1);
+});
+
+test("MZ canvas uploads retain premultiplied bitmap alpha semantics", () => {
+  const { c, renderer, texture, uploads } = resourceTextureFixture();
+  c.GamePlayer.install();
+  const t = texture();
+  t.alphaMode = 2;
+  const bitmap = { width: 6000, height: 3000 };
+  t.resource.upload(renderer, t, {}, bitmap);
+  assert.equal(uploads[0].alphaMode, 1);
+  assert.equal(t.alphaMode, 2);
+  t.fail = true;
+  assert.throws(
+    () => t.resource.upload(renderer, t, {}, bitmap),
+    /upload failed/,
+  );
+  assert.equal(t.alphaMode, 2);
+});
+
+test("resource texture adaptation only applies to the supported MZ renderer", () => {
+  for (const [engine, version] of [
+    ["MV", "5.3.12"],
+    ["HTML5", "5.3.12"],
+    ["MZ", "4.5.4"],
+    ["MZ", "6.5.0"],
+  ]) {
+    const { c, ImageResource, original } = resourceTextureFixture(
+      engine,
+      version,
+    );
+    c.GamePlayer.install();
+    assert.equal(ImageResource.prototype.upload, original);
   }
 });
 

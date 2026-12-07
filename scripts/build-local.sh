@@ -18,7 +18,7 @@ tree.getroot().set('package', 'it.gameplayer')
 tree.getroot().find('application').set('{http://schemas.android.com/apk/res/android}debuggable', 'true')
 tree.write(Path(sys.argv[2]) / 'AndroidManifest.xml', encoding='utf-8', xml_declaration=True)
 PY
-"$tools_dir/aapt2" link -o "$output_dir/resources.apk" -I "$platform_jar" --manifest "$output_dir/AndroidManifest.xml" --java "$output_dir/generated" -A "$project_dir/app/src/main/assets" --min-sdk-version 31 --target-sdk-version 36 --version-code 13 --version-name 0.1.12 "$output_dir/resources.zip"
+"$tools_dir/aapt2" link -o "$output_dir/resources.apk" -I "$platform_jar" --manifest "$output_dir/AndroidManifest.xml" --java "$output_dir/generated" -A "$project_dir/app/src/main/assets" --min-sdk-version 31 --target-sdk-version 36 --version-code 19 --version-name 0.1.18 "$output_dir/resources.zip"
 find "$project_dir/app/src/main/java" "$output_dir/generated" -name '*.java' -print > "$output_dir/sources.txt"
 javac -source 11 -target 11 -encoding UTF-8 -classpath "$platform_jar" -d "$output_dir/classes" @"$output_dir/sources.txt"
 jar cf "$output_dir/classes.jar" -C "$output_dir/classes" .

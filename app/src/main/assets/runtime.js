@@ -53,10 +53,25 @@
   function mvName(id) {
     let name;
     if (typeof StorageManager.localFilePath === "function") {
-      // Resolve the game's own filename without requesting a desktop filesystem directory.
-      const scope = Object.create(StorageManager);
-      scope.localFileDirectoryPath = () => "";
-      name = StorageManager.localFilePath.call(scope, id);
+      const storage = StorageManager;
+      const directory = Object.getOwnPropertyDescriptor(
+        storage,
+        "localFileDirectoryPath",
+      );
+      // Plugin resolvers can access the singleton directly as well as through this.
+      Object.defineProperty(storage, "localFileDirectoryPath", {
+        value: () => "",
+        writable: true,
+        configurable: directory ? directory.configurable : true,
+        enumerable: directory ? directory.enumerable : true,
+      });
+      try {
+        name = storage.localFilePath(id);
+      } finally {
+        if (directory)
+          Object.defineProperty(storage, "localFileDirectoryPath", directory);
+        else delete storage.localFileDirectoryPath;
+      }
     } else {
       name =
         (Number(id) < 0
@@ -127,25 +142,83 @@
     commonStorageInstalled = true;
   }
   function installAnimationLoading() {
-    const prototype = window.Game_Temp && Game_Temp.prototype;
     if (
       !window.Utils ||
       Utils.RPGMAKER_NAME !== "MV" ||
       !window.Imported ||
-      !Imported.Drill_CoreOfActionSequence ||
-      !prototype ||
-      typeof prototype.drill_COAS_preloadInit !== "function" ||
-      prototype.drill_COAS_preloadInit._playerOnDemand ||
-      typeof Utils.generateRuntimeId !== "function"
+      !Imported.Drill_CoreOfActionSequence
     )
       return;
-    // The animation renderer loads its own frames. Avoid reserving every game's animation at boot.
-    const onDemand = function () {
-      this._drill_COAS_cacheId = Utils.generateRuntimeId();
-      this._drill_COAS_preloadTank = [];
+    const prototype = window.Game_Temp && Game_Temp.prototype;
+    if (
+      prototype &&
+      typeof prototype.drill_COAS_preloadInit === "function" &&
+      !prototype.drill_COAS_preloadInit._playerOnDemand &&
+      typeof Utils.generateRuntimeId === "function"
+    ) {
+      // Avoid reserving every animation at boot; the renderer requests the current frame.
+      const onDemand = function () {
+        this._drill_COAS_cacheId = Utils.generateRuntimeId();
+        this._drill_COAS_preloadTank = [];
+      };
+      onDemand._playerOnDemand = true;
+      prototype.drill_COAS_preloadInit = onDemand;
+    }
+    const decorator = window.Drill_COAS_SpriteDecorator?.prototype;
+    if (
+      !decorator ||
+      typeof decorator.drill_initSprite !== "function" ||
+      typeof decorator.drill_COAS_isAllBitmapReady !== "function" ||
+      typeof decorator.drill_COAS_updateParentBitmap !== "function" ||
+      decorator.drill_initSprite._playerOnDemand
+    )
+      return;
+    // A restored sprite also preloads every state and action, independently of the boot reservation.
+    const initialize = function () {
+      this._drill_COAS_stateBitmap = [];
+      this._drill_COAS_actBitmap = [];
     };
-    onDemand._playerOnDemand = true;
-    prototype.drill_COAS_preloadInit = onDemand;
+    const update = decorator.drill_COAS_updateParentBitmap;
+    decorator.drill_COAS_updateParentBitmap = function () {
+      const controller = this._drill_controller;
+      if (controller?._drill_data?.visible && controller._drill_curBitmapName) {
+        const bitmap = ImageManager.loadBitmap(
+          controller._drill_curBitmapPath,
+          controller._drill_curBitmapName,
+          controller._drill_curBitmapTint,
+          controller._drill_curBitmapSmooth,
+        );
+        // Retain the last decoded frame while its replacement loads, avoiding blank flashes.
+        if (!bitmap.isReady()) return;
+      }
+      return update.apply(this, arguments);
+    };
+    initialize._playerOnDemand = true;
+    decorator.drill_initSprite = initialize;
+  }
+  function installImagePreloading() {
+    const cache = window.Galv?.CACHE;
+    if (
+      !window.Utils ||
+      Utils.RPGMAKER_NAME !== "MV" ||
+      !window.Imported?.Galv_ImageCache ||
+      !cache ||
+      typeof cache.load !== "function" ||
+      cache.load._playerQueuedPreload ||
+      typeof window.ImageManager?.requestBitmap !== "function"
+    )
+      return;
+    // Both boot lists and event scripts use this helper. Queue weak requests instead of permanent reservations.
+    const preload = function (folder, filename) {
+      ImageManager.requestBitmap(
+        "img/" + (folder ? folder + "/" : ""),
+        filename,
+        0,
+        false,
+      );
+    };
+    preload._playerQueuedPreload = true;
+    cache.load = preload;
   }
   function installAudioPlayback() {
     if (
@@ -271,15 +344,86 @@
         updateTexture.call(manager, texture);
     }
   }
-  function installTextureUploads() {
+  function installResourceTextureUploads() {
+    const prototype = window.PIXI?.resources?.BaseImageResource?.prototype;
     if (
-      !window.Utils ||
-      Utils.RPGMAKER_NAME !== "MV" ||
-      !window.PIXI ||
-      !/^4\./.test(PIXI.VERSION) ||
-      !window.Graphics
+      !prototype ||
+      typeof prototype.upload !== "function" ||
+      prototype.upload._playerTextureLimit
     )
       return;
+    const original = prototype.upload;
+    const limits = new WeakMap();
+    let canvas;
+    const upload = function (renderer, texture, gpuTexture, source) {
+      source = source || this.source;
+      const gl = renderer?.gl;
+      const width =
+        source && (source.naturalWidth || source.videoWidth || source.width);
+      const height =
+        source && (source.naturalHeight || source.videoHeight || source.height);
+      if (!gl || texture.target !== gl.TEXTURE_2D || !width || !height)
+        return original.apply(this, arguments);
+      if (!limits.has(gl)) limits.set(gl, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      const limit = limits.get(gl);
+      if (!(limit > 0) || (width <= limit && height <= limit))
+        return original.apply(this, arguments);
+      if (!canvas) canvas = document.createElement("canvas");
+      // Large models can have many atlas pages; bound each upload to 16 MiB of RGBA.
+      const uploadLimit = Math.min(limit, 2048);
+      const scale = Math.min(uploadLimit / width, uploadLimit / height);
+      canvas.width = Math.max(1, Math.floor(width * scale));
+      canvas.height = Math.max(1, Math.floor(height * scale));
+      const alphaMode = texture.alphaMode;
+      try {
+        // Resample on the CPU so the oversized source does not need another GPU texture.
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.imageSmoothingEnabled = texture.scaleMode !== 0;
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        // A rejected upload may already have recorded the oversized dimensions.
+        // Force allocation, keeping atlas geometry and UVs at their original size.
+        gpuTexture.width = -1;
+        gpuTexture.height = -1;
+        const args = Array.from(arguments);
+        args[3] = canvas;
+        // A canvas needs unpack premultiplication even when an ImageBitmap already supplied it.
+        if (alphaMode === PIXI.ALPHA_MODES?.PMA)
+          texture.alphaMode = PIXI.ALPHA_MODES.UNPACK;
+        const result = original.apply(this, args);
+        if (result) {
+          gpuTexture.width = canvas.width;
+          gpuTexture.height = canvas.height;
+        }
+        return result;
+      } finally {
+        texture.alphaMode = alphaMode;
+        canvas.width = 1;
+        canvas.height = 1;
+      }
+    };
+    upload._playerTextureLimit = true;
+    prototype.upload = upload;
+    const renderer = Graphics.app?.renderer;
+    const gl = renderer?.gl;
+    if (!gl) return;
+    const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    for (const texture of renderer.texture?.managedTextures || []) {
+      if (
+        texture.resource instanceof PIXI.resources.BaseImageResource &&
+        (texture.realWidth > limit || texture.realHeight > limit)
+      ) {
+        const gpuTexture = texture._glTextures[renderer.CONTEXT_UID];
+        if (gpuTexture) gpuTexture.dirtyId = -1;
+      }
+    }
+  }
+  function installTextureUploads() {
+    if (!window.Utils || !window.PIXI || !window.Graphics) return;
+    if (Utils.RPGMAKER_NAME === "MZ" && /^5\./.test(PIXI.VERSION)) {
+      installResourceTextureUploads();
+      return;
+    }
+    if (Utils.RPGMAKER_NAME !== "MV" || !/^4\./.test(PIXI.VERSION)) return;
     const create = Graphics._createRenderer;
     if (typeof create === "function" && !create._playerTextureLimit) {
       const createRenderer = function () {
@@ -335,6 +479,7 @@
   }
   function install() {
     installAnimationLoading();
+    installImagePreloading();
     installAudioPlayback();
     installStateIcons();
     installTextureUploads();

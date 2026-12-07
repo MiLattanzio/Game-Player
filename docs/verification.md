@@ -13,11 +13,17 @@ I test locali utilizzano dati sintetici e verificano:
 - codec MV/MZ, Unicode, metadati JsonEx e conservazione dei campi dei plugin;
 - scritture concorrenti, importazione, date, backup, ripristino e validazione dei percorsi;
 - separazione fra configurazione, slot e archivi personalizzati dei plugin MV;
+- risoluzione dei nomi tramite il gestore globale, chiamate annidate e ripristino dei descrittori anche in caso di errore;
+- moduli desktop supportati, percorsi POSIX, Unicode, letture binarie, callback, errori e rifiuto dei percorsi esterni;
 - gestione degli input e ripresa dalla pausa, con pianificazione distinta per MV e MZ;
 - caricamento delle animazioni su richiesta e selezione del percorso audio;
+- ripristino degli sprite animati senza precaricamento massivo, fotogrammi in attesa, visibilità e conservazione dei controller salvati;
+- precaricamenti da avvio ed eventi accodati dal motore, senza prenotazioni permanenti delle immagini;
 - icone di stato oltre il limite GPU, trasparenza e conservazione dei pixel;
 - adattamento delle texture grandi, ripristino delle sorgenti e ricreazione del renderer;
+- atlanti MZ/PIXI 5 oltre il limite GPU, memoria dei caricamenti, coordinate, sorgenti ImageBitmap e alpha premoltiplicato;
 - campionamento dei colori con immagini pronte e coordinate valide.
+- nomi degli archivi con codifiche errate, conversioni reversibili e rifiuto delle sostituzioni di caratteri.
 
 ## Controlli Android
 
@@ -35,12 +41,15 @@ Le modalità opzionali si selezionano con `-e nome true`:
 | Modalità | Copertura |
 | --- | --- |
 | `menuOnly` | Libreria, ordinamento, layout e navigazione |
+| `desktopOnly` | Opzione globale con Xbox, caricamento prima dei plugin, lettura SAF, salvataggi isolati, backup e disattivazione |
+| `archiveNamesOnly` | Nomi ZIP, cartelle annidate, precedenza, ambiguità e lettura delle risorse |
 | `scan` | Scansione di radici sovrapposte |
 | `audioCheck` | Formati alternativi, MIME, intervalli di byte e riproduzione |
 | `startupOnly` | Segnalazione di script mancanti prima dell'avvio |
 | `focusCheck` | Focus, rotazione e ritorno dal menu |
 | `pauseCheck` | Pausa/ripresa e navigazione del titolo |
 | `pluginMenuOnly` | Catalogo e configurazione delle dipendenze di localizzazione |
+| `pluginRulesOnly` | Regole sintetiche, nomi canonici, maiuscole/minuscole, ambiguità e cicli |
 | `pluginCheck` | Avvio con localizzazione e conservazione dei parametri |
 | `iconCheck` | Atlante delle icone oltre il limite della GPU |
 | `textureCheck` | Texture grandi e geometria delle animazioni |

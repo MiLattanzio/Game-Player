@@ -43,6 +43,8 @@ Apri **Plugin del gioco** dalle azioni della scheda in libreria oppure dal menu 
 
 Ogni plugin può essere attivato, disattivato oppure riportato allo stato originale. L'attivazione include le dipendenze riconosciute presenti nel gioco. Sono riconosciuti i metadati `@base`, `@orderAfter`, `@orderBefore` e alcune dipendenze MV comuni. Gli strumenti consentono di verificare o riparare le dipendenze attive, attivare la localizzazione DKTools quando presente e ripristinare la configurazione originale. File assenti e dipendenze circolari vengono segnalati; non vengono scaricati plugin esterni.
 
+I nomi delle dipendenze possono differire per maiuscole e minuscole se corrispondono a un solo plugin disponibile. Il nome esatto ha precedenza; le dipendenze obbligatorie ambigue vengono segnalate. Profili e ordine di caricamento conservano i nomi originali dei file.
+
 Le versioni personalizzate di `LL_StandingPictureMV` con ritratti Spine configurati richiedono `PictureSpine`; i normali ritratti statici non aggiungono questa dipendenza. Quando il gioco contiene `ImageSourceDecrypter` e usa immagini cifrate, la verifica lo include fra le dipendenze di `PictureSpine` e lo carica prima delle animazioni.
 
 **Salva** conserva le scelte soltanto per quel gioco, nell'archivio privato del player. Le scansioni e gli altri giochi non le modificano. I parametri e i file originali restano invariati. La configurazione viene applicata prima dell'esecuzione dei plugin al successivo avvio; il menu **Riavvia gioco** avvisa dei progressi non salvati prima di riavviare. Tornare dal menu plugin alla partita conserva la sessione corrente.
@@ -57,6 +59,7 @@ Il save editor è basato sui formati del progetto RPG Save Editor. Supporta MV L
 
 - I salvataggi MV/MZ sono separati per gioco nell'archivio privato dell'app.
 - In MV vengono rispettati anche i nomi dei file definiti dai plugin, come `SoundTest.rpgsave`: gli identificatori personalizzati non vengono confusi con le impostazioni. Lettura, scrittura e backup usano lo stesso nome validato.
+- La risoluzione dei nomi supporta anche i plugin che interrogano direttamente il gestore globale dei salvataggi. La funzione della directory viene sostituita soltanto durante questa risoluzione sincrona e ripristinata anche in caso di errore.
 - Al primo avvio, i file nella cartella `save` del gioco vengono importati solo se lo slot non è già presente nell'app.
 - Il plugin MV `CommonSave` usa lo stesso archivio: i dati condivisi già importati vengono letti e conservati, anche se il browser non contiene ancora una copia. Gli altri dati del browser e `sessionStorage` restano indipendenti.
 - Ogni sostituzione crea un backup. **Ripristina backup** consente anche di annullare il ripristino successivo.
@@ -99,13 +102,21 @@ Le procedure e la copertura dei controlli sono in [docs/verification.md](docs/ve
 
 ## Compatibilità
 
+In **Controlli e preferenze → Compatibilità plugin desktop** puoi attivare un adattamento globale per i giochi che richiedono funzioni Node.js comuni. È disattivato inizialmente e si applica alla successiva apertura del gioco; la sessione corrente conserva la propria modalità.
+
+La modalità espone `require('path')`, un sottoinsieme di `require('fs')` e le informazioni di percorso di `process`. Supporta lettura dei file e delle cartelle del gioco, metadati e scritture testuali nella sola cartella virtuale `save`, collegata ai salvataggi privati e ai backup del player. Non modifica gli asset originali. Le librerie web mantengono il proprio caricamento browser e il motore non viene identificato come NW.js. Moduli o operazioni non supportati producono un errore esplicito: questa modalità non è un'installazione completa di Node.js.
+
 Il player usa gli script e le risorse originali di ciascun gioco. Servizio locale virtuale HTTPS, lettura diretta tramite Storage Access Framework, MIME per audio/WebAssembly e richieste parziali per i media. Le risorse dei giochi restano nelle cartelle selezionate. Il bridge di salvataggio accede soltanto all'archivio del gioco corrente e accetta nomi di slot validati.
 
-Le richieste parallele degli asset condividono la stessa lettura di ciascuna cartella. Per il plugin MV `Drill_CoreOfActionSequence`, le animazioni vengono caricate quando servono: viene evitata la prenotazione globale di tutte le immagini all'avvio, che può esaurire la memoria del motore web. I file originali del plugin e del gioco non vengono modificati. Se il renderer si arresta, il player mostra le opzioni per riaprire il gioco o tornare alla libreria.
+La ricerca delle risorse riconosce anche nomi di file e cartelle alterati dall'estrazione ZIP: Shift-JIS/Windows-31J o UTF-8 interpretati come CP437 o CP850. I nomi già corrispondenti hanno precedenza; una corrispondenza alternativa deve essere univoca e reversibile. I file non vengono rinominati e il loro contenuto, anche cifrato, rimane invariato.
+
+Le richieste parallele degli asset condividono la stessa lettura di ciascuna cartella. Per il plugin MV `Drill_CoreOfActionSequence`, le animazioni vengono caricate quando servono: vengono evitati sia la prenotazione globale all'avvio sia il precaricamento di tutte le sequenze alla creazione o al ripristino degli sprite, che possono esaurire la memoria del motore web. Durante il caricamento del fotogramma successivo rimane visibile l'ultimo già pronto. Le richieste di `Galv_ImageCache`, incluse quelle lanciate dagli eventi dopo un caricamento, usano la coda di richieste del motore senza riservare permanentemente tutte le immagini o bloccare l'ingresso nella scena. I controller delle animazioni e i file originali del plugin e del gioco non vengono modificati. Se il renderer si arresta, il player mostra le opzioni per riaprire il gioco o tornare alla libreria.
 
 In MV, quando il foglio delle icone di stato supera la dimensione massima delle texture WebGL del dispositivo, il player carica sulla GPU soltanto l'icona visualizzata. Colori, trasparenza e risoluzione restano quelli originali; questo evita i quadrati neri sopra i nemici con fogli `IconSet` molto grandi. I fogli compatibili con il dispositivo mantengono il comportamento del motore.
 
 Per le altre immagini MV del renderer PIXI 4, comprese le texture dei personaggi Spine, le immagini che superano il limite GPU vengono ridotte durante il caricamento grafico. Dimensioni logiche, coordinate delle animazioni e file originali restano invariati. La riduzione riguarda soltanto le risorse troppo grandi per il dispositivo; non aumenta la risoluzione delle immagini piccole. Il buffer temporaneo viene riutilizzato e liberato dopo ogni caricamento.
+
+In MZ con PIXI 5, anche gli atlanti Spine che superano il limite GPU vengono adattati. Il ridimensionamento avviene sulla CPU e limita ciascuna texture fuori misura a 2048 pixel per lato, o al limite hardware se inferiore, per contenere la memoria dei modelli con molte immagini. Restano invariati coordinate, proporzioni e file originali; le texture adattate possono perdere dettaglio negli ingrandimenti. Trasparenza e modalità alpha vengono conservate e i buffer temporanei vengono liberati dopo il trasferimento.
 
 Il plugin MV `PicturePointColor`, quando attivo, legge i colori soltanto dopo il caricamento dell'immagine e con coordinate valide. Finché l'immagine non è pronta restituisce il valore previsto dal plugin per un punto esterno, evitando errori all'avvio dei menu basati su immagini.
 

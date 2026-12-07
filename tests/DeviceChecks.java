@@ -38,6 +38,27 @@ public final class DeviceChecks extends Instrumentation {
       Library library = new Library(context);
       check(!library.games.isEmpty(), "persistent library has games");
       testConcurrentDocuments(context);
+      if (options != null && "true".equals(options.getString("desktopOnly"))) {
+        testDesktopCompatibility(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
+      if (options != null && "true".equals(options.getString("archiveNamesOnly"))) {
+        testArchiveNames(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
+      if (options != null && "true".equals(options.getString("pluginRulesOnly"))) {
+        testPluginRules(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       if (options != null && "true".equals(options.getString("audioCheck")))
         testAudioResources(context);
       if (options != null && "true".equals(options.getString("startupOnly"))) {
@@ -179,6 +200,178 @@ public final class DeviceChecks extends Instrumentation {
       if (e instanceof AssertionError) failure += ": " + e.getMessage();
       result.putString("stream", log + "FAIL " + failure);
       finish(Activity.RESULT_CANCELED, result);
+    }
+  }
+
+  private void testDesktopCompatibility(Context context) throws Exception {
+    android.content.SharedPreferences preferences = context.getSharedPreferences("settings", 0);
+    boolean previous = preferences.getBoolean("desktopCompatibility", false);
+    Game game =
+        Game.from(
+            new JSONObject(
+                "{\"id\":\"desktop-check\",\"title\":\"Desktop"
+                    + " Lab\",\"tree\":\"content://it.gameplayer.tests.documents/tree/incomplete-root\",\"folder\":\"ready\",\"engine\":\"MV\"}"));
+    File directory = new File(context.getFilesDir(), "saves/" + game.id);
+    SaveStore store = SaveStore.open(directory);
+    DesktopBridge bridge = new DesktopBridge(context, game, store);
+    Activity settings = null, player = null;
+    try {
+      preferences.edit().putBoolean("desktopCompatibility", false).commit();
+      check(
+          !Io.text(resource(new GameWebClient(context, game), "index.html", null).getData())
+              .contains("desktop.js"),
+          "disabled desktop mode leaves the browser entry unchanged");
+      settings =
+          startActivitySync(
+              new Intent(context, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      Activity screen = settings;
+      waitForIdleSync();
+      SystemClock.sleep(700);
+      runOnMainSync(() ->
+          ((android.widget.LinearLayout) uncheckedField(screen, "body"))
+              .getChildAt(0)
+              .requestFocusFromTouch());
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          windowContains("Impostazione globale"),
+          "Xbox opens global desktop compatibility settings");
+      // The dialog initially focuses its positive action; select it with the controller.
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          preferences.getBoolean("desktopCompatibility", false),
+          "Xbox enables desktop compatibility globally");
+      runOnMainSync(settings::finish);
+      settings = null;
+      Library library = new Library(context);
+      library.merge(game);
+      library.save();
+      player =
+          startActivitySync(
+              new Intent(context, PlayerActivity.class)
+                  .putExtra("game", game.id)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      WebView web = web(player);
+      waitFor(web, "!!window.desktopDuringMain?.enabled");
+      check(
+          evaluate(
+                  web,
+                  "desktopDuringCore==='function'&&!desktopDuringMain.nw&&desktopDuringMain.text.includes('rpg_core.js')")
+              .equals("true"),
+          "compatibility loads before engine plugins and keeps browser mode");
+      check(
+          evaluate(
+                  web,
+                  "typeof module==='undefined'&&typeof"
+                      + " exports==='undefined'&&process.mainModule.filename==='/game/index.html'")
+              .equals("true"),
+          "browser libraries and virtual entry path remain correct");
+      evaluate(
+          web,
+          "require('fs').writeFileSync('save/desktop-check.json','{\"ready\":true}','utf8');true");
+      check(
+          "{\"ready\":true}".equals(store.read("desktop-check.json")),
+          "desktop writes reach the private save archive");
+      evaluate(
+          web,
+          "require('fs').writeFileSync('save/desktop-check.json','{\"ready\":false}','utf8');true");
+      check(
+          "{\"ready\":true}".equals(store.read("desktop-check.json.bak")),
+          "desktop replacement preserves the previous save as backup");
+      runOnMainSync(web::reload);
+      waitFor(web, "!!window.desktopDuringMain?.enabled");
+      check(
+          evaluate(
+                  web,
+                  "JSON.parse(require('fs').readFileSync('save/desktop-check.json','utf8')).ready===false")
+              .equals("true"),
+          "desktop save survives WebView reload");
+      for (String invalid :
+          new String[] {
+            "/game/../outside",
+            "/etc/passwd",
+            "/game//../outside",
+            "/game/save/../../outside",
+            "/game/data\\file.json"
+          })
+        check(
+            !new JSONObject(bridge.call("read", invalid, "")).getBoolean("ok"),
+            "native file boundary rejects an escaping path");
+      check(
+          new JSONObject(bridge.call("write", "/game/index.html", "changed"))
+              .getString("code")
+              .equals("EROFS"),
+          "desktop writes cannot alter original game assets");
+      check(
+          new JSONObject(bridge.call("read", "/game/missing.txt", ""))
+              .getString("code")
+              .equals("ENOENT"),
+          "missing game files remain explicit errors");
+      check(
+          new JSONObject(bridge.call("read", "/game/js", "")).getString("code").equals("EISDIR"),
+          "directory reads are not treated as empty files");
+      check(
+          new JSONObject(bridge.call("list", "/game/save", "")).getJSONArray("value").length() == 2,
+          "private directory listing includes backups");
+      check(
+          new JSONObject(bridge.call("mkdir", "/game/save", "recursive")).getBoolean("ok"),
+          "recursive creation accepts the virtual save directory");
+      check(
+          new JSONObject(bridge.call("mkdir", "/game/data", "recursive"))
+              .getString("code")
+              .equals("EROFS"),
+          "desktop directory creation cannot change game assets");
+      DesktopBridge other =
+          new DesktopBridge(
+              context, game, SaveStore.open(new File(context.getCacheDir(), "desktop-other")));
+      check(
+          new JSONObject(other.call("read", "/game/save/desktop-check.json", ""))
+              .getString("code")
+              .equals("ENOENT"),
+          "desktop saves are isolated between archives");
+      preferences.edit().putBoolean("desktopCompatibility", false).commit();
+      runOnMainSync(player::finish);
+      player =
+          startActivitySync(
+              new Intent(context, PlayerActivity.class)
+                  .putExtra("game", game.id)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      WebView disabled = web(player);
+      waitFor(disabled, "!!window.desktopDuringMain");
+      check(
+          evaluate(
+                  disabled,
+                  "!desktopDuringMain.enabled&&typeof NativeDesktop==='undefined'&&typeof"
+                      + " require==='undefined'")
+              .equals("true"),
+          "disabling compatibility removes both loader and native interface on next launch");
+    } finally {
+      preferences.edit().putBoolean("desktopCompatibility", previous).commit();
+      if (settings != null) {
+        Activity activity = settings;
+        runOnMainSync(activity::finish);
+      }
+      if (player != null) {
+        Activity activity = player;
+        runOnMainSync(activity::finish);
+      }
+      Library library = new Library(context);
+      Game fixture = library.find(game.id);
+      if (fixture != null) {
+        library.games.remove(fixture);
+        library.save();
+      }
+      if (directory.exists()) {
+        for (File file : directory.listFiles()) file.delete();
+        directory.delete();
+      }
+    }
+  }
+
+  private Object uncheckedField(Object instance, String name) {
+    try {
+      return field(instance, name);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
     }
   }
 
@@ -361,6 +554,64 @@ public final class DeviceChecks extends Instrumentation {
       check(true, "circular dependencies are rejected");
     }
     core.requires.clear();
+    extension.requires.clear();
+    extension.requires.add("cOrE");
+    states.clear();
+    catalog.enable("EXTENSION", states);
+    check(
+        states.size() == 2
+            && Boolean.TRUE.equals(states.get("Core"))
+            && Boolean.TRUE.equals(states.get("Extension")),
+        "case variants resolve to canonical plugin names in saved states");
+    check(
+        catalog.issues(states).isEmpty(),
+        "case variants do not report installed dependencies as missing");
+    check(
+        catalog.order(states).equals(Arrays.asList("Core", "Extension")),
+        "required dependencies retain canonical load order");
+    states.put("Core", false);
+    check(!catalog.issues(states).isEmpty(), "disabled canonical dependency remains an error");
+    catalog.repair(states);
+    check(Boolean.TRUE.equals(states.get("Core")), "repair enables the canonical dependency");
+    extension.requires.clear();
+    extension.after.add("CORE");
+    check(
+        catalog.order(states).equals(Arrays.asList("Core", "Extension")),
+        "orderAfter resolves case variants");
+    extension.after.clear();
+    core.before.add("EXTENSION");
+    check(
+        catalog.order(states).equals(Arrays.asList("Core", "Extension")),
+        "orderBefore resolves case variants");
+    core.before.clear();
+    extension.requires.add("CORE");
+    core.requires.add("extension");
+    previous = new LinkedHashMap<>(states);
+    try {
+      catalog.enable("extension", states);
+      throw new AssertionError("case-variant dependency cycle accepted");
+    } catch (IOException expected) {
+      check(states.equals(previous), "case-variant cycles are rejected without changing the draft");
+    }
+    core.requires.clear();
+    GamePlugins.Plugin alternate =
+        new GamePlugins.Plugin(new JSONObject("{\"name\":\"CORE\",\"status\":false}"), true);
+    catalog.plugins.add(alternate);
+    check(
+        catalog.find("Core") == core && catalog.find("CORE") == alternate,
+        "exact plugin spelling takes precedence when variants coexist");
+    check(catalog.find("core") == null, "ambiguous case-insensitive lookup is rejected");
+    extension.requires.clear();
+    extension.requires.add("core");
+    try {
+      catalog.enable("Extension", states);
+      throw new AssertionError("ambiguous dependency accepted");
+    } catch (IOException expected) {
+      check(states.equals(previous), "ambiguous dependencies preserve the original draft");
+    }
+    catalog.plugins.remove(alternate);
+    extension.requires.clear();
+    extension.requires.add("Core");
     new GamePlugins(isolated, second).save(Collections.emptyMap());
     catalog.save(states);
     check(
@@ -547,6 +798,68 @@ public final class DeviceChecks extends Instrumentation {
     } finally {
       if (directory.isDirectory()) for (File file : directory.listFiles()) file.delete();
     }
+  }
+
+  private void testArchiveNames(Context context) throws Exception {
+    DocumentTree tree =
+        new DocumentTree(
+            context.getContentResolver(),
+            "content://it.gameplayer.tests.documents/tree/archive-root");
+    check(
+        ArchiveNames.alternatives("画像.png_").contains("ëµæ£.png_"),
+        "Android supports reversible legacy ZIP filename conversion");
+    check(
+        tree.resolve("archive-root", "素材/画像.png_").id.equals("archive-file:ëµæ£.png_"),
+        "nested legacy directory and image names resolve through SAF");
+    check(
+        tree.resolve("archive-root", "素材/音声.ogg_").id.equals("archive-file:ë╣É║.ogg_"),
+        "encrypted audio keeps its original file identity");
+    check(
+        tree.resolve("archive-root", "素材/café.png").id.equals("archive-file:caf├⌐.png"),
+        "UTF-8 ZIP filenames resolve through SAF");
+    check(
+        tree.resolve("archive-root", "素材/手.ogg_").id.equals("archive-file:ÄÞ.ogg_"),
+        "Western OEM archive names resolve through SAF");
+    check(
+        tree.resolve("archive-oem-ambiguous", "手.ogg_") == null,
+        "different OEM matches remain ambiguous");
+    check(
+        tree.resolve("archive-exact", "画像.png_").id.equals("archive-file:画像.png_"),
+        "exact resource names take precedence over archive aliases");
+    check(
+        tree.resolve("archive-case", "画像.png_").id.equals("archive-file:画像.PNG_"),
+        "existing case-insensitive lookup precedes archive aliases");
+    check(
+        tree.resolve("archive-ambiguous", "画像.png_") == null,
+        "ambiguous archive aliases do not select an arbitrary file");
+    check(
+        tree.resolve("archive-root", "素材/missing.png_") == null,
+        "missing resources remain missing");
+    try {
+      tree.resolve("archive-root", "素材/../画像.png_");
+      throw new AssertionError("unsafe encoded archive path accepted");
+    } catch (IOException expected) {
+      check(true, "archive matching preserves traversal rejection");
+    }
+    String content = tree.read("archive-root", "素材/画像.png_");
+    check(
+        content.equals("archive-file:ëµæ£.png_"),
+        "archive matching streams unchanged file contents");
+    Game game =
+        Game.from(
+            new JSONObject(
+                "{\"id\":\"archive-check\",\"tree\":\"content://it.gameplayer.tests.documents/tree/archive-root\",\"folder\":\"archive-root\",\"engine\":\"MZ\"}"));
+    String path = android.net.Uri.encode("素材") + "/" + android.net.Uri.encode("画像.png_");
+    android.webkit.WebResourceResponse response =
+        resource(new GameWebClient(context, game), path, null);
+    check(
+        response.getStatusCode() == 200 && Io.text(response.getData()).equals(content),
+        "percent-encoded web requests reach the original encrypted resource");
+    android.webkit.WebResourceResponse partial =
+        resource(new GameWebClient(context, game), path, "bytes=0-6");
+    check(
+        partial.getStatusCode() == 206 && Io.text(partial.getData()).equals("archive"),
+        "resolved archive resources preserve byte-range responses");
   }
 
   private void testConcurrentDocuments(Context context) throws Exception {

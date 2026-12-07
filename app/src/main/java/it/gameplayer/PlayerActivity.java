@@ -89,6 +89,8 @@ public final class PlayerActivity extends ControllerActivity {
     SaveStore store = SaveStore.open(new File(getFilesDir(), "saves/" + game.id));
     web.addJavascriptInterface(new SaveBridge(store), "NativeSaves");
     web.addJavascriptInterface(new PlayerBridge(), "NativePlayer");
+    if (getSharedPreferences("settings", 0).getBoolean("desktopCompatibility", false))
+      web.addJavascriptInterface(new DesktopBridge(this, game, store), "NativeDesktop");
     GameWebClient client =
         new GameWebClient(this, game) {
           @Override
@@ -630,6 +632,7 @@ public final class PlayerActivity extends ControllerActivity {
     if (web != null) {
       web.removeJavascriptInterface("NativeSaves");
       web.removeJavascriptInterface("NativePlayer");
+      web.removeJavascriptInterface("NativeDesktop");
       web.stopLoading();
       web.destroy();
     }

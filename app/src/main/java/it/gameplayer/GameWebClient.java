@@ -13,10 +13,13 @@ class GameWebClient extends WebViewClient {
   private final Game game;
   private final DocumentTree tree;
   private String pluginScript = "";
+  private final boolean desktopCompatibility;
 
   GameWebClient(Context context, Game game) {
     this.context = context;
     this.game = game;
+    desktopCompatibility =
+        context.getSharedPreferences("settings", 0).getBoolean("desktopCompatibility", false);
     host = "g" + game.id + ".gameplayer.local";
     tree = new DocumentTree(context.getContentResolver(), game.tree);
   }
@@ -50,7 +53,9 @@ class GameWebClient extends WebViewClient {
       if (path.isEmpty()) path = game.entry;
       if (path.startsWith("__player/")) {
         String asset = path.substring(9);
-        if (!asset.equals("runtime.js") && !asset.equals("tools.js"))
+        if (!asset.equals("runtime.js")
+            && !asset.equals("tools.js")
+            && !(desktopCompatibility && asset.equals("desktop.js")))
           return response("text/plain", 404, "Not Found", new byte[0]);
         return response(
             "application/javascript",
@@ -69,6 +74,15 @@ class GameWebClient extends WebViewClient {
             404,
             "Not Found",
             ("File non trovato: " + path).getBytes(StandardCharsets.UTF_8));
+      if (desktopCompatibility
+          && (path.equalsIgnoreCase("js/rpg_core.js") || path.equalsIgnoreCase("js/rmmz_core.js")))
+        return response(
+            "application/javascript",
+            200,
+            "OK",
+            (Io.text(tree.open(entry.id))
+                    + "\n;if(window.PlayerDesktop)window.PlayerDesktop.keepBrowserMode();\n")
+                .getBytes(StandardCharsets.UTF_8));
       if (path.equalsIgnoreCase("js/plugins.js") && !pluginScript.isEmpty())
         return response(
             "application/javascript",
@@ -83,6 +97,7 @@ class GameWebClient extends WebViewClient {
                 + " 'unsafe-inline'; object-src 'none'; frame-src 'self' blob:;\">";
         String boot =
             security
+                + (desktopCompatibility ? "<script src=\"/__player/desktop.js\"></script>" : "")
                 + "<script src=\"/__player/runtime.js\"></script><script"
                 + " src=\"/__player/tools.js\"></script>";
         java.util.regex.Matcher head =

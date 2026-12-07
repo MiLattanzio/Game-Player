@@ -99,6 +99,14 @@ final class DocumentTree {
             found = e;
             break;
           }
+      if (found == null) {
+        Set<String> alternatives = ArchiveNames.alternatives(segment);
+        for (Entry e : items)
+          if (alternatives.contains(e.name)) {
+            if (found != null && !found.id.equals(e.id)) return null;
+            found = e;
+          }
+      }
       if (found == null) return null;
       current = found.id;
     }

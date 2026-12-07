@@ -182,7 +182,13 @@ final class GamePlugins {
 
   Plugin find(String name) {
     for (Plugin plugin : plugins) if (plugin.name.equals(name)) return plugin;
-    return null;
+    Plugin match = null;
+    for (Plugin plugin : plugins)
+      if (plugin.name.equalsIgnoreCase(name)) {
+        if (match != null) return null;
+        match = plugin;
+      }
+    return match;
   }
 
   boolean enabled(Plugin plugin, Map<String, Boolean> states) {
@@ -201,10 +207,10 @@ final class GamePlugins {
     Plugin plugin = find(name);
     if (plugin == null || !plugin.present)
       throw new IOException("Plugin richiesto non disponibile: " + name);
-    if (!visiting.add(name)) throw new IOException("Dipendenza circolare: " + name);
+    if (!visiting.add(plugin.name)) throw new IOException("Dipendenza circolare: " + plugin.name);
     for (String required : plugin.requires) enable(required, states, visiting);
-    visiting.remove(name);
-    states.put(name, true);
+    visiting.remove(plugin.name);
+    states.put(plugin.name, true);
   }
 
   void repair(Map<String, Boolean> states) throws IOException {
@@ -243,7 +249,12 @@ final class GamePlugins {
       throw new IOException("Ordine dei plugin circolare: " + plugin.name);
     List<String> before = new ArrayList<>(plugin.requires);
     before.addAll(plugin.after);
-    for (Plugin other : plugins) if (other.before.contains(plugin.name)) before.add(other.name);
+    for (Plugin other : plugins)
+      for (String name : other.before)
+        if (find(name) == plugin) {
+          before.add(other.name);
+          break;
+        }
     for (String name : before) {
       Plugin dependency = find(name);
       if (dependency != null && enabled(dependency, states))

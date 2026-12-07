@@ -57,6 +57,19 @@ final class SaveStore {
     return names;
   }
 
+  synchronized String[] listAll() {
+    String[] names =
+        directory.list(
+            (dir, name) -> name.matches("[A-Za-z0-9_-]{1,100}\\.(rpgsave|rmmzsave|json)(\\.bak)?"));
+    if (names == null) return new String[0];
+    Arrays.sort(names);
+    return names;
+  }
+
+  synchronized long modifiedTime(String key) throws IOException {
+    return file(key).lastModified();
+  }
+
   synchronized void restore(String key) throws IOException {
     String backup = read(key + ".bak");
     if (backup == null) throw new IOException("Nessun backup disponibile");

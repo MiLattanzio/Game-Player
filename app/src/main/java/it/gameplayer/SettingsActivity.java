@@ -30,6 +30,35 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
+            "Compatibilità plugin desktop: "
+                + (p.getBoolean("desktopCompatibility", false) ? "Attiva" : "Disattiva"),
+            () ->
+                new PadDialog.Builder(this)
+                    .setTitle("Compatibilità plugin desktop")
+                    .setMessage(
+                        "Impostazione globale per tutti i giochi. Supporta le funzioni comuni di"
+                            + " require, percorsi e lettura dei file. Le scritture sono limitate ai"
+                            + " salvataggi del player. I moduli nativi desktop non sono"
+                            + " supportati.\n\n"
+                            + "La modifica si applica alla prossima apertura del gioco.")
+                    .setPositiveButton(
+                        "Attiva",
+                        (d, w) -> {
+                          p.edit().putBoolean("desktopCompatibility", true).apply();
+                          render();
+                        })
+                    .setNeutralButton(
+                        "Disattiva",
+                        (d, w) -> {
+                          p.edit().putBoolean("desktopCompatibility", false).apply();
+                          render();
+                        })
+                    .setNegativeButton("Annulla", null)
+                    .show()));
+    Ui.add(
+        body,
+        Ui.button(
+            this,
             "Controlli touch: " + p.getString("touch", "Automatici"),
             () -> {
               String[] options = {"Automatici", "Sempre visibili", "Nascosti"};

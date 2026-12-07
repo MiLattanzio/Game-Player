@@ -61,8 +61,13 @@ public final class FixtureDocumentsProvider extends ContentProvider {
     MatrixCursor cursor = new MatrixCursor(projection == null ? COLUMNS : projection);
     for (String id : ids) {
       boolean audio = id.startsWith("audio-file:");
+      boolean archive = id.startsWith("archive-file:");
       boolean file =
-          audio || id.endsWith("index") || id.endsWith("script") || id.startsWith("dated-");
+          audio
+              || archive
+              || id.endsWith("index")
+              || id.endsWith("script")
+              || id.startsWith("dated-");
       MatrixCursor.RowBuilder row = cursor.newRow();
       for (String column : cursor.getColumnNames()) {
         Object value = null;
@@ -72,29 +77,34 @@ public final class FixtureDocumentsProvider extends ContentProvider {
             break;
           case "_display_name":
             value =
-                audio
-                    ? id.substring("audio-file:".length())
-                    : id.equals("engine-js")
-                        ? "js"
-                        : id.equals("core-script")
-                            ? "rpg_core.js"
-                            : id.equals("main-script")
-                                ? "main.js"
-                                : id.equals("save-dates")
-                                    ? "save"
-                                    : id.equals("dated-slot")
-                                        ? "file1.rpgsave"
-                                        : id.equals("dated-config")
-                                            ? "config.rpgsave"
-                                            : id.equals("dated-global")
-                                                ? "global.rpgsave"
-                                                : file ? "index.html" : id;
+                archive
+                    ? id.substring("archive-file:".length())
+                    : id.equals("archive-dir")
+                        ? "æfì▐"
+                        : audio
+                            ? id.substring("audio-file:".length())
+                            : id.equals("engine-js")
+                                ? "js"
+                                : id.equals("core-script")
+                                    ? "rpg_core.js"
+                                    : id.equals("main-script")
+                                        ? "main.js"
+                                        : id.equals("save-dates")
+                                            ? "save"
+                                            : id.equals("dated-slot")
+                                                ? "file1.rpgsave"
+                                                : id.equals("dated-config")
+                                                    ? "config.rpgsave"
+                                                    : id.equals("dated-global")
+                                                        ? "global.rpgsave"
+                                                        : file ? "index.html" : id;
             break;
           case "mime_type":
             value = file ? "text/html" : DocumentsContract.Document.MIME_TYPE_DIR;
             break;
           case "_size":
-            value = audio ? id.getBytes(java.nio.charset.StandardCharsets.UTF_8).length : 0;
+            value =
+                audio || archive ? id.getBytes(java.nio.charset.StandardCharsets.UTF_8).length : 0;
             break;
           case "flags":
             value = 0;
@@ -111,6 +121,23 @@ public final class FixtureDocumentsProvider extends ContentProvider {
 
   public Cursor queryChildDocuments(String id, String[] projection, String order) {
     switch (id) {
+      case "archive-root":
+        return rows(projection, "archive-dir");
+      case "archive-dir":
+        return rows(
+            projection,
+            "archive-file:ëµæ£.png_",
+            "archive-file:ë╣É║.ogg_",
+            "archive-file:caf├⌐.png",
+            "archive-file:ÄÞ.ogg_");
+      case "archive-exact":
+        return rows(projection, "archive-file:ëµæ£.png_", "archive-file:画像.png_");
+      case "archive-case":
+        return rows(projection, "archive-file:ëµæ£.png_", "archive-file:画像.PNG_");
+      case "archive-ambiguous":
+        return rows(projection, "archive-file:ëµæ£.png_", "archive-file:τö╗σâÅ.png_");
+      case "archive-oem-ambiguous":
+        return rows(projection, "archive-file:ÄΦ.ogg_", "archive-file:ÄÞ.ogg_");
       case "audio-root":
         return rows(projection, "audio", "audio-file:outside.ogg");
       case "audio":
@@ -158,26 +185,40 @@ public final class FixtureDocumentsProvider extends ContentProvider {
   @Override
   public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
     String id = DocumentsContract.getDocumentId(uri);
-    if ((!id.endsWith("index") && !id.startsWith("dated-") && !id.startsWith("audio-file:"))
+    if ((!id.endsWith("index")
+            && !id.endsWith("script")
+            && !id.startsWith("dated-")
+            && !id.startsWith("audio-file:")
+            && !id.startsWith("archive-file:"))
         || !mode.equals("r")) throw new FileNotFoundException(id);
     try {
       ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
       new Thread(
               () -> {
                 try (InputStream in =
-                        id.startsWith("audio-file:")
+                        id.endsWith("script")
                             ? new ByteArrayInputStream(
-                                id.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                            : id.startsWith("dated-")
+                                (id.equals("core-script")
+                                        ? "window.Utils={RPGMAKER_NAME:'MV',isNwjs:function(){return"
+                                              + " typeof require==='function'&&typeof"
+                                              + " process==='object'}};window.desktopDuringCore=typeof"
+                                              + " require;"
+                                        : "window.desktopDuringMain={nw:Utils.isNwjs(),enabled:typeof"
+                                              + " require==='function'};if(desktopDuringMain.enabled){desktopDuringMain.text=require('fs').readFileSync(require('path').join(process.cwd(),'index.html'),'utf8');}")
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                            : id.startsWith("audio-file:") || id.startsWith("archive-file:")
                                 ? new ByteArrayInputStream(
-                                    "{\"slot\":1}"
-                                        .getBytes(java.nio.charset.StandardCharsets.UTF_8))
-                                : getContext()
-                                    .getAssets()
-                                    .open(
-                                        id.equals("broken-index") || id.equals("ready-index")
-                                            ? "incomplete/index.html"
-                                            : "nested/index.html");
+                                    id.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                                : id.startsWith("dated-")
+                                    ? new ByteArrayInputStream(
+                                        "{\"slot\":1}"
+                                            .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                                    : getContext()
+                                        .getAssets()
+                                        .open(
+                                            id.equals("broken-index") || id.equals("ready-index")
+                                                ? "incomplete/index.html"
+                                                : "nested/index.html");
                     OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])) {
                   byte[] buffer = new byte[4096];
                   int n;

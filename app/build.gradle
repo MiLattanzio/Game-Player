@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'it.gameplayer'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'it.gameplayer'
+        minSdk 31
+        targetSdk 36
+        versionCode 13
+        versionName '0.1.12'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

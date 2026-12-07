@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+node --test --test-isolation=none tests/*.test.cjs
+mkdir -p build/tests
+javac -d build/tests app/src/main/java/it/gameplayer/Io.java app/src/main/java/it/gameplayer/SaveStore.java tests/StorageTest.java
+java -cp build/tests it.gameplayer.StorageTest

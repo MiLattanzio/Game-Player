@@ -33,3 +33,13 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Private runtime data and diagnostics
+/diagnostics/
+/screenshots/
+/device-checks/
+/library.json
+*.rpgsave
+*.rpgsave.bak
+*.rmmzsave
+*.rmmzsave.bak

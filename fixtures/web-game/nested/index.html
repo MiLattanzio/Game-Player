@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Controller Lab</title>
+  <style>
+    body {
+      background: #11151c;
+      color: #edf2f9;
+      font: 24px system-ui;
+      margin: 30px;
+    }
+    button {
+      font: inherit;
+      padding: 18px;
+      background: #a9f078;
+      border: 0;
+      border-radius: 12px;
+    }
+    #square {
+      position: absolute;
+      width: 60px;
+      height: 60px;
+      background: #a9f078;
+      left: 200px;
+      top: 230px;
+      border-radius: 12px;
+    }
+  </style>
+  <h1>Controller Lab</h1>
+  <p>
+    Muovi il quadrato con D-pad o stick sinistro. A incrementa il contatore.
+  </p>
+  <button id="counter">0</button>
+  <p id="last">In attesa di input</p>
+  <div id="square"></div>
+  <script>
+    let n = Number(localStorage.getItem("counter") || 0),
+      x = 200,
+      y = 230;
+    const counter = document.getElementById("counter");
+    counter.textContent = n;
+    counter.onclick = () => {
+      counter.textContent = ++n;
+      localStorage.setItem("counter", n);
+    };
+    document.addEventListener("keydown", (e) => {
+      document.getElementById("last").textContent = e.key + " / " + e.keyCode;
+      if (e.keyCode === 13) counter.click();
+      if (e.keyCode === 37) x -= 10;
+      if (e.keyCode === 39) x += 10;
+      if (e.keyCode === 38) y -= 10;
+      if (e.keyCode === 40) y += 10;
+      document.getElementById("square").style.transform =
+        "translate(" + (x - 200) + "px," + (y - 230) + "px)";
+    });
+  </script>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Salvataggi · GamePlayer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="../vendor/lz-string.js"></script>
+    <script src="../vendor/pako.js"></script>
+    <script src="codec.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <span class="eyebrow">GAMEPLAYER / SAVE EDITOR</span>
+        <h1 id="title">Salvataggi</h1>
+        <p id="engine" class="engine"></p>
+      </div>
+      <button id="back">Indietro</button>
+    </header>
+    <div class="toolbar">
+      <button id="import">Importa file</button
+      ><button id="folder">Importa dalla cartella del gioco</button
+      ><button id="refresh">Aggiorna elenco</button>
+    </div>
+    <div class="slotbar">
+      <label for="slots">Salvataggio</label
+      ><select id="slots">
+        <option value="">Seleziona un file</option></select
+      ><button id="open">Apri</button><button id="export">Esporta</button
+      ><button id="restore">Ripristina backup</button>
+    </div>
+    <p id="status" role="status">
+      Seleziona uno slot oppure importa un salvataggio MV, MZ o JSON.
+    </p>
+    <nav id="tabs" aria-label="Sezioni salvataggio"></nav>
+    <div class="filter">
+      <input
+        id="search"
+        type="search"
+        placeholder="Cerca nome, ID o percorso"
+        aria-label="Cerca valori"
+      /><span id="count"></span>
+    </div>
+    <main id="fields">
+      <div class="empty">
+        <h2>I tuoi progressi, sotto controllo.</h2>
+        <p>
+          Modifica party, inventario, switch e variabili. I dati dei plugin
+          vengono conservati e ogni scrittura crea una copia di backup.
+        </p>
+        <p>
+          Chiudi e ricarica la partita per applicare un salvataggio modificato.
+        </p>
+      </div>
+    </main>
+    <div class="pagination">
+      <button id="previous">← Precedenti</button><span id="page"></span
+      ><button id="next">Successivi →</button>
+    </div>
+    <footer>
+      <span id="changes">Nessuna modifica</span
+      ><button id="save" class="primary">Salva modifiche</button>
+    </footer>
+    <script src="editor.js"></script>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+# Verifiche tecniche
+
+## Controlli locali
+
+```sh
+./scripts/test.sh
+./scripts/build-local.sh
+./gradlew :app:assembleDebug :app:lintDebug
+```
+
+I test locali utilizzano dati sintetici e verificano:
+
+- codec MV/MZ, Unicode, metadati JsonEx e conservazione dei campi dei plugin;
+- scritture concorrenti, importazione, date, backup, ripristino e validazione dei percorsi;
+- separazione fra configurazione, slot e archivi personalizzati dei plugin MV;
+- gestione degli input e ripresa dalla pausa, con pianificazione distinta per MV e MZ;
+- caricamento delle animazioni su richiesta e selezione del percorso audio;
+- icone di stato oltre il limite GPU, trasparenza e conservazione dei pixel;
+- adattamento delle texture grandi, ripristino delle sorgenti e ricreazione del renderer;
+- campionamento dei colori con immagini pronte e coordinate valide.
+
+## Controlli Android
+
+```sh
+./scripts/build-device-checks.sh
+adb install -r build/local/GamePlayer-debug.apk
+adb install -r build/device-checks/checks.apk
+adb shell am instrument -w it.gameplayer.tests/it.gameplayer.DeviceChecks
+```
+
+La suite Android usa una libreria disponibile sul dispositivo e un provider SAF sintetico. Verifica scansione ricorsiva, arresto alla radice del gioco, deduplicazione, metadati, ordinamenti, date, menu, controller, rotazione, salvataggi e avvio dei motori. `fixtures/web-game` contiene soltanto pagine di prova create per il progetto.
+
+Le modalità opzionali si selezionano con `-e nome true`:
+
+| Modalità | Copertura |
+| --- | --- |
+| `menuOnly` | Libreria, ordinamento, layout e navigazione |
+| `scan` | Scansione di radici sovrapposte |
+| `audioCheck` | Formati alternativi, MIME, intervalli di byte e riproduzione |
+| `startupOnly` | Segnalazione di script mancanti prima dell'avvio |
+| `focusCheck` | Focus, rotazione e ritorno dal menu |
+| `pauseCheck` | Pausa/ripresa e navigazione del titolo |
+| `pluginMenuOnly` | Catalogo e configurazione delle dipendenze di localizzazione |
+| `pluginCheck` | Avvio con localizzazione e conservazione dei parametri |
+| `iconCheck` | Atlante delle icone oltre il limite della GPU |
+| `textureCheck` | Texture grandi e geometria delle animazioni |
+| `soundCheck` | Separazione dell'archivio musicale dalla configurazione |
+
+Le verifiche specializzate richiedono un gioco compatibile, scelto al momento tramite l'argomento `gameId`. La modalità `pluginCheck` accetta facoltativamente `locale` e `localizationKey`; nessuna chiave di dialogo di un gioco reale è incorporata nei test. I controlli dell'editor usano un file temporaneo eliminato al termine.
+
+## Dati diagnostici
+
+La documentazione contiene soltanto descrizioni tecniche generiche. Titoli, identificativi, percorsi, dialoghi, elenchi della libreria, profili personali, salvataggi, schermate e rapporti ricavati da giochi reali non fanno parte del repository.
+
+La suite non esporta automaticamente schermate e non include testo della pagina o messaggi delle eccezioni esterne nei rapporti. Le directory di build e diagnostica e i formati di salvataggio sono esclusi da Git.
+
+## Limiti
+
+I controlli verificano i comportamenti indicati, non l'intero svolgimento dei giochi o tutti i plugin possibili. Le prove su un dispositivo non certificano ogni versione Android, WebView o GPU. Moduli nativi NW.js/Node.js e risorse remote non sono supportati.

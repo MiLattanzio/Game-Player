@@ -1,0 +1,116 @@
+# GamePlayer
+
+Player Android per RPG Maker MV, RPG Maker MZ e giochi HTML5 locali. Android 12 o successivo, WebView di sistema, interfaccia italiana e funzionamento offline.
+
+## Utilizzo
+
+1. Apri **⋮ → Aggiungi cartella**, seleziona la cartella dei giochi nella memoria interna o sulla SD e scegli **Usa questa cartella**.
+2. La ricerca attraversa le sottocartelle fino a trovare `index.html` o `index.htm`. Quando trova il gioco, non scende ulteriormente nei suoi asset e prosegue nelle cartelle sorelle. Ricava motore, titolo, versione e icona da script, `data/System.json`, `package.json` e HTML.
+3. Apri una scheda e scegli **Gioca**. **⋮ → Scansiona cartelle collegate** ripete la ricerca.
+4. Durante il gioco, **Start / Menu** apre pausa, cheat, salvataggi e impostazioni. Il pulsante sullo schermo resta disponibile anche quando è collegato un controller.
+
+La stessa risorsa viene identificata dal provider di documenti e dall'ID del file, indipendentemente dalla cartella dalla quale viene raggiunta. Scansioni ripetute e radici sovrapposte aggiornano la scheda esistente. Preferiti, nomi personalizzati, data di aggiunta e ultimo avvio vengono conservati. Due copie fisiche diverse di un gioco restano separate, anche se hanno lo stesso titolo.
+
+Per le pagine RPG Maker che dichiarano gli script del motore, la scansione verifica che gli script locali richiesti esistano. Le copie parziali vengono escluse dai nuovi risultati e segnalate nel riepilogo. Le schede già presenti rimangono in libreria: se mancano gli script, l'apertura mostra i file necessari e permette di tornare indietro, prima di importare salvataggi o eseguire il gioco. Un `index.html` conservato in una cartella di backup può non rappresentare un gioco completo.
+
+La libreria usa schede compatte, una griglia in landscape e una barra con ricerca, ordinamento e strumenti. **Ordina** offre titolo A–Z/Z–A, data di aggiunta, ultimo avvio, ultimo salvataggio e motore. La scelta resta memorizzata. I filtri Tutti, Preferiti e Recenti si combinano con ricerca e ordinamento; Recenti mostra i giochi avviati almeno una volta.
+
+**Ultimo salvataggio** usa la data più recente degli slot e autosave MV/MZ, nell'archivio dell'app e nella cartella `save` originale. Esclude configurazione, indice globale e backup. Le importazioni conservano la data originale; le copie importate dalle versioni precedenti vengono riallineate solo quando coincidono con il file originale e non hanno backup di modifiche. I file della SD non vengono modificati. La lettura avviene in background e viene aggiornata al ritorno nella libreria. I giochi senza date note rimangono in fondo, anche nell'ordine crescente. Per i giochi già presenti prima della versione 0.1.2 la data di aggiunta non era registrata: viene indicata come non disponibile. Per HTML5 generico vengono considerati i file JSON nell'archivio e nella cartella `save`; non è possibile dedurre universalmente l'ultimo salvataggio da localStorage o IndexedDB.
+
+Android conserva l'autorizzazione alla cartella selezionata. Non occorre il permesso di accesso indiscriminato a tutti i file. Le cartelle riservate da Android e alcune radici non sono selezionabili: scegli una sottocartella contenente i giochi. Se la SD viene rimossa, l'app segnala il problema senza eliminare la libreria.
+
+## Controller e touch
+
+| Comando predefinito | Azione |
+| --- | --- |
+| D-pad / stick sinistro | Movimento e navigazione |
+| A / B | Conferma / annulla |
+| X / Y | Scatto / menu del gioco |
+| LB / RB, LT / RT | Pagina precedente / successiva |
+| Start o Select | Menu del player |
+| Stick destro | Puntatore mouse |
+| Pressione stick destro | Clic del puntatore |
+
+La mappatura è modificabile in **Impostazioni** per tutti i pulsanti, trigger, D-pad e direzioni degli stick. Lo stick destro può passare da puntatore a pulsanti rimappabili. I controlli touch seguono la stessa mappatura. **Ripristina mappatura Xbox** ripristina i comandi standard. La navigazione dei menu mantiene A/B standard anche quando vengono cambiati i comandi del gioco.
+
+Stick, D-pad e pulsanti funzionano anche nella libreria, nei dialoghi e negli editor. Negli editor, sinistra/destra modifica il campo numerico selezionato. Zona morta e dimensione touch sono configurabili. I controlli touch appaiono automaticamente quando non viene rilevato un controller; è possibile forzarli visibili o nasconderli. Rotazione automatica o orientamento bloccato nelle impostazioni del player.
+
+Nella libreria: **A** apre le azioni del gioco, **B** torna indietro o rimuove il filtro, **X** cerca, **Y** ordina, **LB/RB** cambia filtro e **Start/Select** apre gli strumenti. D-pad e stick spostano la selezione fra schede e barra; la selezione resta visibile e viene conservata durante la rotazione.
+
+## Plugin per gioco
+
+Apri **Plugin del gioco** dalle azioni della scheda in libreria oppure dal menu di pausa. L'elenco legge `js/plugins.js` del gioco MV/MZ e mostra stato effettivo, stato originale, file mancanti e dipendenze riconosciute. **X** cerca per nome, **Y** filtra, **Start** apre gli strumenti; D-pad/stick e **A/B** navigano e confermano.
+
+Ogni plugin può essere attivato, disattivato oppure riportato allo stato originale. L'attivazione include le dipendenze riconosciute presenti nel gioco. Sono riconosciuti i metadati `@base`, `@orderAfter`, `@orderBefore` e alcune dipendenze MV comuni. Gli strumenti consentono di verificare o riparare le dipendenze attive, attivare la localizzazione DKTools quando presente e ripristinare la configurazione originale. File assenti e dipendenze circolari vengono segnalati; non vengono scaricati plugin esterni.
+
+Le versioni personalizzate di `LL_StandingPictureMV` con ritratti Spine configurati richiedono `PictureSpine`; i normali ritratti statici non aggiungono questa dipendenza. Quando il gioco contiene `ImageSourceDecrypter` e usa immagini cifrate, la verifica lo include fra le dipendenze di `PictureSpine` e lo carica prima delle animazioni.
+
+**Salva** conserva le scelte soltanto per quel gioco, nell'archivio privato del player. Le scansioni e gli altri giochi non le modificano. I parametri e i file originali restano invariati. La configurazione viene applicata prima dell'esecuzione dei plugin al successivo avvio; il menu **Riavvia gioco** avvisa dei progressi non salvati prima di riavviare. Tornare dal menu plugin alla partita conserva la sessione corrente.
+
+Il player non può ricavare automaticamente tutte le dipendenze dei plugin personalizzati né conoscere quali funzioni opzionali un autore intendesse abilitare. Per HTML5 senza un elenco RPG Maker viene indicata l'assenza del catalogo. Non viene eseguito il codice del gioco per leggere l'elenco dei plugin.
+
+## Cheat e salvataggi
+
+Il cheat editor modifica la partita MV/MZ in corso: oro, livello, HP/MP/TP, oggetti, armi, armature, switch e variabili. I nomi provengono dal database del gioco. Le modifiche diventano persistenti quando si salva nel gioco.
+
+Il save editor è basato sui formati del progetto RPG Save Editor. Supporta MV LZ-String Base64, MZ zlib con stringa binaria UTF-8 e JSON. Comprende party, bonus statistiche, inventario, switch, variabili e campi avanzati con ricerca e paginazione. Conserva metadati JsonEx, riferimenti e campi sconosciuti dei plugin. Non converte le strutture del salvataggio in classi del runtime.
+
+- I salvataggi MV/MZ sono separati per gioco nell'archivio privato dell'app.
+- In MV vengono rispettati anche i nomi dei file definiti dai plugin, come `SoundTest.rpgsave`: gli identificatori personalizzati non vengono confusi con le impostazioni. Lettura, scrittura e backup usano lo stesso nome validato.
+- Al primo avvio, i file nella cartella `save` del gioco vengono importati solo se lo slot non è già presente nell'app.
+- Il plugin MV `CommonSave` usa lo stesso archivio: i dati condivisi già importati vengono letti e conservati, anche se il browser non contiene ancora una copia. Gli altri dati del browser e `sessionStorage` restano indipendenti.
+- Ogni sostituzione crea un backup. **Ripristina backup** consente anche di annullare il ripristino successivo.
+- **Importa file** ed **Esporta** usano il selettore Android; i file del gioco non vengono sovrascritti automaticamente.
+- Dopo una modifica esterna, ricarica la partita. La partita già in memoria può sovrascrivere uno slot se viene salvata successivamente.
+- Per HTML5 generico, localStorage e IndexedDB sono conservati per origine del gioco. Il save editor può lavorare sui file JSON esportati dal gioco; non interpreta automaticamente tutti i formati dei motori HTML5.
+
+## Compilazione
+
+Apri il progetto in Android Studio con SDK 36. La build Gradle usa Android Gradle Plugin 9.0.0, Gradle 9.1.0 e JDK 17 o successivo compatibile con Gradle (verificata con JDK 25).
+
+```sh
+./gradlew :app:assembleDebug :app:lintDebug
+```
+
+È disponibile anche una build senza download di dipendenze, con JDK e Android SDK 36 / Build Tools 36.0.0 già installati:
+
+```sh
+./scripts/build-local.sh
+```
+
+Produce `build/local/GamePlayer-debug.apk`, firmato con una chiave di sviluppo locale. Non è una build firmata per la distribuzione in produzione.
+
+## Verifiche
+
+```sh
+./scripts/test.sh
+./scripts/build-local.sh
+./scripts/build-device-checks.sh
+adb install -r build/local/GamePlayer-debug.apk
+adb install -r build/device-checks/checks.apk
+adb shell am instrument -w it.gameplayer.tests/it.gameplayer.DeviceChecks
+```
+
+I controlli su dispositivo richiedono una libreria precedentemente scansionata attraverso il selettore. Avviano un gioco MV e un gioco MZ disponibili, controllano il runtime, gli input e la rotazione, verificano l'editor con un file temporaneo eliminato al termine. Per ripetere anche la scansione con radici duplicate: aggiungi `-e scan true`. `fixtures/web-game` contiene un piccolo gioco HTML5 di prova con sottocartella e contatore persistente.
+
+Per verificare soltanto la libreria, le date, il layout e la navigazione dei menu: aggiungi `-e menuOnly true` al comando di strumentazione.
+
+Le procedure e la copertura dei controlli sono in [docs/verification.md](docs/verification.md). I dati dei giochi usati per le prove restano esclusi dal repository.
+
+## Compatibilità
+
+Il player usa gli script e le risorse originali di ciascun gioco. Servizio locale virtuale HTTPS, lettura diretta tramite Storage Access Framework, MIME per audio/WebAssembly e richieste parziali per i media. Le risorse dei giochi restano nelle cartelle selezionate. Il bridge di salvataggio accede soltanto all'archivio del gioco corrente e accetta nomi di slot validati.
+
+Le richieste parallele degli asset condividono la stessa lettura di ciascuna cartella. Per il plugin MV `Drill_CoreOfActionSequence`, le animazioni vengono caricate quando servono: viene evitata la prenotazione globale di tutte le immagini all'avvio, che può esaurire la memoria del motore web. I file originali del plugin e del gioco non vengono modificati. Se il renderer si arresta, il player mostra le opzioni per riaprire il gioco o tornare alla libreria.
+
+In MV, quando il foglio delle icone di stato supera la dimensione massima delle texture WebGL del dispositivo, il player carica sulla GPU soltanto l'icona visualizzata. Colori, trasparenza e risoluzione restano quelli originali; questo evita i quadrati neri sopra i nemici con fogli `IconSet` molto grandi. I fogli compatibili con il dispositivo mantengono il comportamento del motore.
+
+Per le altre immagini MV del renderer PIXI 4, comprese le texture dei personaggi Spine, le immagini che superano il limite GPU vengono ridotte durante il caricamento grafico. Dimensioni logiche, coordinate delle animazioni e file originali restano invariati. La riduzione riguarda soltanto le risorse troppo grandi per il dispositivo; non aumenta la risoluzione delle immagini piccole. Il buffer temporaneo viene riutilizzato e liberato dopo ogni caricamento.
+
+Il plugin MV `PicturePointColor`, quando attivo, legge i colori soltanto dopo il caricamento dell'immagine e con coordinate valide. Finché l'immagine non è pronta restituisce il valore previsto dal plugin per un punto esterno, evitando errori all'avvio dei menu basati su immagini.
+
+La pausa mantiene attiva la pianificazione dei fotogrammi MV mentre sospende l'aggiornamento della partita. Alla ripresa riallinea l'orologio del motore, anche dopo il passaggio ad altre schermate o il ritorno dal secondo piano. MZ conserva la pianificazione del proprio motore.
+
+Questa versione copre giochi web locali: non esegue Ruby/RGSS, Ren'Py, eseguibili Windows, moduli Node.js nativi o plugin che richiedono NW.js e accesso arbitrario al filesystem. Le dipendenze remote sono bloccate; i giochi devono includere i propri asset. La compatibilità con ogni plugin MV/MZ richiede prove specifiche. Aggiorna Android System WebView se un gioco utilizza funzionalità web recenti.
+
+Le licenze dei componenti inclusi sono riportate in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

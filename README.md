@@ -83,6 +83,8 @@ Apri il progetto in Android Studio con SDK 36. La build Gradle usa Android Gradl
 
 Produce `build/local/GamePlayer-debug.apk`, firmato con una chiave di sviluppo locale. Non è una build firmata per la distribuzione in produzione.
 
+Gli APK di distribuzione sono disponibili nelle [release GitHub](https://github.com/MiLattanzio/Game-Player/releases). Il workflow **Release APK** compila l’APK firmato, esegue test e lint e pubblica APK e checksum SHA-256. Versione e codice sono centralizzati in `version.properties`; configurazione della firma e procedura di rilascio sono descritte in [docs/releases.md](docs/releases.md).
+
 ## Verifiche
 
 ```sh

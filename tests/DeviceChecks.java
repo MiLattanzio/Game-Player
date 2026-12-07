@@ -518,6 +518,33 @@ public final class DeviceChecks extends Instrumentation {
     Game first = Game.from(new JSONObject("{\"id\":\"plugin-one\"}"));
     Game second = Game.from(new JSONObject("{\"id\":\"plugin-two\"}"));
     GamePlugins catalog = new GamePlugins(isolated, first);
+    GamePlugins.Plugin reinforcements =
+        new GamePlugins.Plugin(
+            new JSONObject("{\"name\":\"RenamedReinforcements\",\"status\":false}"), true);
+    String reinforcementApi = "Game_Troop.prototype.isTroopReinforcementAdded = function() {};";
+    GamePlugins.metadata(reinforcements, reinforcementApi);
+    check(reinforcements.requires.isEmpty(), "ordinary reinforcements do not require HP gauges");
+    GamePlugins.metadata(
+        reinforcements,
+        reinforcementApi
+            + "Spriteset_Battle.prototype.refresh ="
+            + " function(){this.removeHPSprites();this.create_HPGauge();};");
+    check(
+        reinforcements.requires.contains("MOG_HPGauge"),
+        "reinforcement variants identify their HP gauge dependency");
+    GamePlugins battleCatalog = new GamePlugins(isolated, first);
+    battleCatalog.plugins.add(reinforcements);
+    battleCatalog.plugins.add(
+        new GamePlugins.Plugin(
+            new JSONObject("{\"name\":\"MOG_HPGauge\",\"status\":false}"), true));
+    Map<String, Boolean> battleStates = new LinkedHashMap<>();
+    battleCatalog.enable(reinforcements.name, battleStates);
+    check(
+        Boolean.TRUE.equals(battleStates.get("MOG_HPGauge"))
+            && battleCatalog
+                .order(battleStates)
+                .equals(Arrays.asList("MOG_HPGauge", reinforcements.name)),
+        "enabling renamed reinforcements activates and orders their gauge dependency");
     GamePlugins.Plugin extension =
         new GamePlugins.Plugin(new JSONObject("{\"name\":\"Extension\",\"status\":false}"), true);
     GamePlugins.Plugin core =

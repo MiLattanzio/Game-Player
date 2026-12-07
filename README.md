@@ -120,6 +120,8 @@ In MZ con PIXI 5, anche gli atlanti Spine che superano il limite GPU vengono ada
 
 In MV il plugin `messageColor` può cercare i parametri con un nome diverso da quello del file e passare un indice non numerico alla palette, causando un errore `getImageData`. Durante il ripristino del colore del messaggio, il player sostituisce soltanto gli indici non finiti con il colore configurato nel plugin, oppure con il colore predefinito se la configurazione non è valida. I colori espliciti dei dialoghi e gli altri lettori di pixel mantengono il comportamento originale.
 
+Le varianti dei rinforzi nemici che richiamano direttamente le barre HP dichiarano automaticamente `MOG_HPGauge` come dipendenza nel menu plugin. Se questi plugin vengono attivati dopo la creazione di un salvataggio, il player inizializza soltanto i loro campi mancanti, conservando HP, MP, stati, cronologia e rinforzi già presenti.
+
 Il plugin MV `PicturePointColor`, quando attivo, legge i colori soltanto dopo il caricamento dell'immagine e con coordinate valide. Finché l'immagine non è pronta restituisce il valore previsto dal plugin per un punto esterno, evitando errori all'avvio dei menu basati su immagini.
 
 La pausa mantiene attiva la pianificazione dei fotogrammi MV mentre sospende l'aggiornamento della partita. Alla ripresa riallinea l'orologio del motore, anche dopo il passaggio ad altre schermate o il ritorno dal secondo piano. MZ conserva la pianificazione del proprio motore.

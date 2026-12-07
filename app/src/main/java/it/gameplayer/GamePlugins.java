@@ -121,7 +121,7 @@ final class GamePlugins {
     }
   }
 
-  private static void metadata(Plugin plugin, String script) {
+  static void metadata(Plugin plugin, String script) {
     Matcher blocks = Pattern.compile("/\\*:[\\s\\S]*?\\*/").matcher(script);
     while (blocks.find()) {
       Matcher tags =
@@ -135,6 +135,10 @@ final class GamePlugins {
             .add(name);
       }
     }
+    // Some reinforcement variants refresh HP gauges directly and require their provider.
+    if (script.contains("Game_Troop.prototype.isTroopReinforcementAdded")
+        && script.contains("this.removeHPSprites(")
+        && script.contains("this.create_HPGauge(")) plugin.requires.add("MOG_HPGauge");
   }
 
   // Read the generated data array without executing the game's JavaScript.

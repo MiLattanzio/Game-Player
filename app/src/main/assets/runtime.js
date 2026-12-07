@@ -524,6 +524,39 @@
     resetTextColor._playerMessagePalette = true;
     prototype.resetTextColor = resetTextColor;
   }
+  function installBattlePluginState() {
+    if (window.Utils?.RPGMAKER_NAME !== "MV") return;
+    if (
+      window.Imported?.EnemyReinforcements &&
+      window.$gameTroop &&
+      $gameTroop._newEnemies === undefined &&
+      typeof $gameTroop.clearReinforcements === "function"
+    )
+      $gameTroop.clearReinforcements();
+    if (!window.Imported?.MOG_HPGauge || !window.Moghunter) return;
+    if (window.$gameTemp && $gameTemp._hpGauge === undefined)
+      $gameTemp._hpGauge = [true, false];
+    if (window.$gameSystem && $gameSystem._hpGaugeEDef === undefined)
+      $gameSystem._hpGaugeEDef = [];
+    const battlers = [
+      ...(window.$gameActors?._data || []),
+      ...(window.$gameTroop?.members?.() || []),
+    ];
+    for (const battler of battlers) {
+      if (
+        !battler ||
+        battler._ehpgauge !== undefined ||
+        typeof battler.checkHPGaugeNotes !== "function"
+      )
+        continue;
+      const visible = battler.isActor()
+        ? Moghunter.hpgauge_actors
+        : Moghunter.hpgauge_enemies;
+      // Older saves predate the plugin's constructors; initialize only its missing fields.
+      battler._ehpgauge = [String(visible) === "true", 0, 0, false, false];
+      battler.checkHPGaugeNotes();
+    }
+  }
   function install() {
     installAnimationLoading();
     installImagePreloading();
@@ -532,6 +565,7 @@
     installTextureUploads();
     installPictureSampling();
     installMessagePalette();
+    installBattlePluginState();
     if (window.Input && !Input._playerMapped) {
       Input._playerMapped = true;
       Input._pollGamepads = function () {};
@@ -539,7 +573,10 @@
     if (window.SceneManager && !SceneManager._playerPause) {
       const update = SceneManager.updateMain;
       SceneManager.updateMain = function () {
-        if (this._nextScene) installMessagePalette();
+        if (this._nextScene) {
+          installMessagePalette();
+          installBattlePluginState();
+        }
         if (!GamePlayer.paused) return update.apply(this, arguments);
         if (window.Utils && Utils.RPGMAKER_NAME === "MV") {
           // MV schedules its next frame inside updateMain, including while the game is paused.

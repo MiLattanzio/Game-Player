@@ -24,6 +24,7 @@ I test locali utilizzano dati sintetici e verificano:
 - atlanti MZ/PIXI 5 oltre il limite GPU, memoria dei caricamenti, coordinate, sorgenti ImageBitmap e alpha premoltiplicato;
 - campionamento dei colori con immagini pronte e coordinate valide.
 - palette dei messaggi con parametri rinominati, indici non finiti, colori espliciti, ripristino dei metodi e plugin caricati tardivamente;
+- attivazione tardiva delle barre HP e dei rinforzi, inizializzazione dei vecchi salvataggi e conservazione dei dati esistenti;
 - nomi degli archivi con codifiche errate, conversioni reversibili e rifiuto delle sostituzioni di caratteri.
 
 ## Controlli Android

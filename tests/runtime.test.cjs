@@ -1342,6 +1342,129 @@ test("late message plugin overrides are repaired before the next scene creates i
   assert.equal(Object.hasOwn(window, "textColor"), false);
 });
 
+function battlePluginFixture(
+  engine = "MV",
+  gauges = true,
+  reinforcements = true,
+) {
+  const { c } = runtime(engine);
+  c.Imported = { MOG_HPGauge: gauges, EnemyReinforcements: reinforcements };
+  c.Moghunter = { hpgauge_actors: "false", hpgauge_enemies: "true" };
+  let cleared = 0;
+  function battler(actor, hidden = false) {
+    return {
+      hp: 87,
+      mp: 12,
+      states: [4],
+      notesRead: 0,
+      isActor: () => actor,
+      checkHPGaugeNotes() {
+        this.notesRead++;
+        this._ehpgauge[1] = 7;
+        if (hidden) this._ehpgauge[0] = false;
+      },
+    };
+  }
+  const actor = battler(true),
+    reserve = battler(true),
+    enemy = battler(false),
+    hidden = battler(false, true);
+  c.$gameActors = { _data: [null, actor, reserve] };
+  c.$gameTroop = {
+    members: () => [enemy, hidden],
+    clearReinforcements() {
+      cleared++;
+      this._newEnemies = [];
+    },
+  };
+  c.$gameTemp = {};
+  c.$gameSystem = {};
+  return { c, actor, reserve, enemy, hidden, cleared: () => cleared };
+}
+
+test("battle plugins initialize old-save fields without changing battler progress", () => {
+  const { c, actor, reserve, enemy, hidden, cleared } = battlePluginFixture();
+  c.GamePlayer.install();
+  assert.deepEqual(Array.from(c.$gameTemp._hpGauge), [true, false]);
+  assert.equal(c.$gameSystem._hpGaugeEDef.length, 0);
+  assert.equal(c.$gameTroop._newEnemies.length, 0);
+  assert.equal(cleared(), 1);
+  assert.equal(actor._ehpgauge[0], false);
+  assert.equal(reserve._ehpgauge[0], false);
+  assert.equal(enemy._ehpgauge[0], true);
+  assert.equal(hidden._ehpgauge[0], false);
+  for (const b of [actor, reserve, enemy, hidden]) {
+    assert.equal(b._ehpgauge[1], 7);
+    assert.deepEqual([b.hp, b.mp, b.states], [87, 12, [4]]);
+    assert.equal(b.notesRead, 1);
+  }
+});
+
+test("battle plugin state repair preserves existing flags, history and reinforcement queues", () => {
+  const { c, actor, enemy, cleared } = battlePluginFixture();
+  const flags = [false, true],
+    history = [false, true],
+    queued = [{ pending: true }],
+    gauge = [true, 22, -9, true, true];
+  c.$gameTemp._hpGauge = flags;
+  c.$gameSystem._hpGaugeEDef = history;
+  c.$gameTroop._newEnemies = queued;
+  actor._ehpgauge = gauge;
+  c.GamePlayer.install();
+  const enemyGauge = enemy._ehpgauge;
+  c.GamePlayer.install();
+  assert.equal(c.$gameTemp._hpGauge, flags);
+  assert.equal(c.$gameSystem._hpGaugeEDef, history);
+  assert.equal(c.$gameTroop._newEnemies, queued);
+  assert.equal(actor._ehpgauge, gauge);
+  assert.equal(enemy._ehpgauge, enemyGauge);
+  assert.equal(actor.notesRead, 0);
+  assert.equal(enemy.notesRead, 1);
+  assert.equal(cleared(), 0);
+});
+
+test("battle state adaptation requires the enabled MV plugins", () => {
+  for (const [engine, gauges, reinforcements] of [
+    ["MZ", true, true],
+    ["HTML5", true, true],
+    ["MV", false, false],
+  ]) {
+    const { c, actor, cleared } = battlePluginFixture(
+      engine,
+      gauges,
+      reinforcements,
+    );
+    c.GamePlayer.install();
+    assert.equal(actor._ehpgauge, undefined);
+    assert.equal(c.$gameSystem._hpGaugeEDef, undefined);
+    assert.equal(c.$gameTroop._newEnemies, undefined);
+    assert.equal(cleared(), 0);
+  }
+  const { c, actor } = battlePluginFixture("MV", false, true);
+  c.GamePlayer.install();
+  assert.equal(c.$gameTroop._newEnemies.length, 0);
+  assert.equal(actor._ehpgauge, undefined);
+});
+
+test("restored battle fields are ready before the next scene creates its gauges", () => {
+  const { c, actor, enemy } = battlePluginFixture();
+  c.SceneManager = {
+    updateMain() {
+      return [
+        actor._ehpgauge[0],
+        enemy._ehpgauge[0],
+        c.$gameSystem._hpGaugeEDef.length,
+      ];
+    },
+  };
+  c.GamePlayer.install();
+  delete actor._ehpgauge;
+  delete enemy._ehpgauge;
+  c.$gameSystem = {};
+  c.SceneManager._nextScene = {};
+  assert.deepEqual(c.SceneManager.updateMain(), [false, true, 0]);
+});
+
 function pictureFixture(enabled = true) {
   const { c } = runtime("MV");
   c.$plugins = [{ name: "PicturePointColor", status: enabled }];

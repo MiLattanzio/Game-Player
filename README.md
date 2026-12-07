@@ -118,6 +118,8 @@ Per le altre immagini MV del renderer PIXI 4, comprese le texture dei personaggi
 
 In MZ con PIXI 5, anche gli atlanti Spine che superano il limite GPU vengono adattati. Il ridimensionamento avviene sulla CPU e limita ciascuna texture fuori misura a 2048 pixel per lato, o al limite hardware se inferiore, per contenere la memoria dei modelli con molte immagini. Restano invariati coordinate, proporzioni e file originali; le texture adattate possono perdere dettaglio negli ingrandimenti. Trasparenza e modalità alpha vengono conservate e i buffer temporanei vengono liberati dopo il trasferimento.
 
+In MV il plugin `messageColor` può cercare i parametri con un nome diverso da quello del file e passare un indice non numerico alla palette, causando un errore `getImageData`. Durante il ripristino del colore del messaggio, il player sostituisce soltanto gli indici non finiti con il colore configurato nel plugin, oppure con il colore predefinito se la configurazione non è valida. I colori espliciti dei dialoghi e gli altri lettori di pixel mantengono il comportamento originale.
+
 Il plugin MV `PicturePointColor`, quando attivo, legge i colori soltanto dopo il caricamento dell'immagine e con coordinate valide. Finché l'immagine non è pronta restituisce il valore previsto dal plugin per un punto esterno, evitando errori all'avvio dei menu basati su immagini.
 
 La pausa mantiene attiva la pianificazione dei fotogrammi MV mentre sospende l'aggiornamento della partita. Alla ripresa riallinea l'orologio del motore, anche dopo il passaggio ad altre schermate o il ritorno dal secondo piano. MZ conserva la pianificazione del proprio motore.

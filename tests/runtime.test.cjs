@@ -1220,6 +1220,128 @@ test("resource texture adaptation only applies to the supported MZ renderer", ()
   }
 });
 
+function messagePaletteFixture(
+  engine = "MV",
+  enabled = true,
+  configured = "19",
+) {
+  const { c } = runtime(engine);
+  c.$plugins = [{ name: "messageColor", status: enabled }];
+  c.PluginManager.parameters = (name) =>
+    name.toLowerCase() === "messagecolor" ? { "Color Number": configured } : {};
+  class BaseWindow {
+    textColor(index) {
+      if (!Number.isFinite(Number(index)))
+        throw new TypeError("Invalid pixel coordinate");
+      return "palette:" + index;
+    }
+    changeTextColor(color) {
+      this.color = color;
+    }
+  }
+  class MessageWindow extends BaseWindow {
+    resetTextColor(value) {
+      const color = Number(
+        c.PluginManager.parameters("MessageColorPlugin")["Color Number"],
+      );
+      this.changeTextColor(this.textColor(color));
+      return value;
+    }
+  }
+  c.Window_Message = MessageWindow;
+  return { c, BaseWindow, MessageWindow };
+}
+
+test("renamed message color plugin uses its configured palette entry without invalid pixel reads", () => {
+  const { c, BaseWindow, MessageWindow } = messagePaletteFixture();
+  const window = new MessageWindow();
+  assert.throws(() => window.resetTextColor(), /Invalid pixel coordinate/);
+  c.GamePlayer.install();
+  assert.equal(window.resetTextColor("result"), "result");
+  assert.equal(window.color, "palette:19");
+  assert.equal(Object.hasOwn(window, "textColor"), false);
+  assert.throws(
+    () => new BaseWindow().textColor(NaN),
+    /Invalid pixel coordinate/,
+  );
+  assert.throws(() => window.textColor(NaN), /Invalid pixel coordinate/);
+  const wrapped = MessageWindow.prototype.resetTextColor;
+  c.GamePlayer.install();
+  assert.equal(MessageWindow.prototype.resetTextColor, wrapped);
+});
+
+test("message palette repair preserves valid indices, custom samplers and reset errors", () => {
+  const { c, MessageWindow } = messagePaletteFixture();
+  const sampled = [];
+  MessageWindow.prototype.resetTextColor = function () {
+    this.textColor("4", "extra");
+    this.textColor(Infinity);
+    throw new Error("reset failed");
+  };
+  const window = new MessageWindow();
+  Object.defineProperty(window, "textColor", {
+    configurable: true,
+    enumerable: true,
+    writable: false,
+    value: function (...args) {
+      assert.equal(this, window);
+      sampled.push(args);
+    },
+  });
+  const descriptor = Object.getOwnPropertyDescriptor(window, "textColor");
+  c.GamePlayer.install();
+  assert.throws(() => window.resetTextColor(), /reset failed/);
+  assert.deepEqual(sampled, [["4", "extra"], [19]]);
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(window, "textColor"),
+    descriptor,
+  );
+});
+
+test("invalid configured message colors fall back to the default palette entry", () => {
+  for (const value of [undefined, "NaN", "Infinity", "-1", "32", "1.5"]) {
+    const { c, MessageWindow } = messagePaletteFixture("MV", true, value);
+    // Explicit undefined uses the helper default, so clear the parameter independently.
+    if (value === undefined) c.PluginManager.parameters = () => ({});
+    c.GamePlayer.install();
+    const window = new MessageWindow();
+    window.resetTextColor();
+    assert.equal(window.color, "palette:0");
+  }
+});
+
+test("message palette repair leaves disabled plugins and other engines unchanged", () => {
+  for (const [engine, enabled] of [
+    ["MV", false],
+    ["MZ", true],
+    ["HTML5", true],
+  ]) {
+    const { c, MessageWindow } = messagePaletteFixture(engine, enabled);
+    const reset = MessageWindow.prototype.resetTextColor;
+    c.GamePlayer.install();
+    assert.equal(MessageWindow.prototype.resetTextColor, reset);
+  }
+});
+
+test("late message plugin overrides are repaired before the next scene creates its windows", () => {
+  const { c, MessageWindow } = messagePaletteFixture();
+  c.SceneManager = {
+    updateMain() {
+      const window = new MessageWindow();
+      window.resetTextColor();
+      return window;
+    },
+  };
+  c.GamePlayer.install();
+  MessageWindow.prototype.resetTextColor = function () {
+    this.changeTextColor(this.textColor(NaN));
+  };
+  c.SceneManager._nextScene = {};
+  const window = c.SceneManager.updateMain();
+  assert.equal(window.color, "palette:19");
+  assert.equal(Object.hasOwn(window, "textColor"), false);
+});
+
 function pictureFixture(enabled = true) {
   const { c } = runtime("MV");
   c.$plugins = [{ name: "PicturePointColor", status: enabled }];

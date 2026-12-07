@@ -477,6 +477,53 @@
     getColor._playerReadyPicture = true;
     prototype._getPicturePointColor = getColor;
   }
+  function installMessagePalette() {
+    const prototype = window.Window_Message?.prototype;
+    if (
+      window.Utils?.RPGMAKER_NAME !== "MV" ||
+      !prototype ||
+      typeof prototype.resetTextColor !== "function" ||
+      prototype.resetTextColor._playerMessagePalette ||
+      !window.PluginManager ||
+      !Array.isArray(window.$plugins)
+    )
+      return;
+    const plugin = $plugins.find(
+      (p) => p.status && /^messageColor$/i.test(p.name),
+    );
+    if (!plugin) return;
+    const reset = prototype.resetTextColor;
+    // The renamed plugin can read an empty parameter set and pass NaN to the palette.
+    const resetTextColor = function () {
+      const configured = Number(
+        PluginManager.parameters(plugin.name)["Color Number"],
+      );
+      const fallback =
+        Number.isInteger(configured) && configured >= 0 && configured <= 31
+          ? configured
+          : 0;
+      const descriptor = Object.getOwnPropertyDescriptor(this, "textColor");
+      const textColor = this.textColor;
+      Object.defineProperty(this, "textColor", {
+        configurable: true,
+        value: function (index, ...args) {
+          return textColor.call(
+            this,
+            Number.isFinite(Number(index)) ? index : fallback,
+            ...args,
+          );
+        },
+      });
+      try {
+        return reset.apply(this, arguments);
+      } finally {
+        if (descriptor) Object.defineProperty(this, "textColor", descriptor);
+        else delete this.textColor;
+      }
+    };
+    resetTextColor._playerMessagePalette = true;
+    prototype.resetTextColor = resetTextColor;
+  }
   function install() {
     installAnimationLoading();
     installImagePreloading();
@@ -484,6 +531,7 @@
     installStateIcons();
     installTextureUploads();
     installPictureSampling();
+    installMessagePalette();
     if (window.Input && !Input._playerMapped) {
       Input._playerMapped = true;
       Input._pollGamepads = function () {};
@@ -491,6 +539,7 @@
     if (window.SceneManager && !SceneManager._playerPause) {
       const update = SceneManager.updateMain;
       SceneManager.updateMain = function () {
+        if (this._nextScene) installMessagePalette();
         if (!GamePlayer.paused) return update.apply(this, arguments);
         if (window.Utils && Utils.RPGMAKER_NAME === "MV") {
           // MV schedules its next frame inside updateMain, including while the game is paused.

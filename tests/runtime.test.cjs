@@ -36,6 +36,7 @@ function runtime(engine, options = {}) {
     restore: () => '{"ok":true}',
   };
   const c = {
+    PlayerI18n: require("../app/src/main/assets/i18n.js").create("en"),
     Map,
     Set,
     Array,
@@ -328,7 +329,7 @@ test("MV restores directory descriptors after resolver and bridge failures", () 
   );
   assert.equal(files.size, 0);
   storage.localFilePath = () => "../invalid.rpgsave";
-  assert.throws(() => storage.save("Shared", "{}"), /Nome salvataggio/);
+  assert.throws(() => storage.save("Shared", "{}"), /Invalid plugin save name/);
   assert.deepEqual(
     Object.getOwnPropertyDescriptor(storage, "localFileDirectoryPath"),
     directory,
@@ -423,7 +424,7 @@ test("plugin filename changes are read dynamically and unsafe paths are rejected
       () => storage.backup(37),
       () => storage.restoreBackup(37),
     ])
-      assert.throws(action, /Nome salvataggio/);
+      assert.throws(action, /Invalid plugin save name/);
     assert.deepEqual([...files.entries()], before);
   }
 });

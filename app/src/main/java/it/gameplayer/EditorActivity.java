@@ -39,7 +39,7 @@ public final class EditorActivity extends ControllerActivity {
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setAllowFileAccess(false);
     web.getSettings().setAllowContentAccess(false);
-    web.addJavascriptInterface(new SaveBridge(store), "NativeSaves");
+    web.addJavascriptInterface(new SaveBridge(this, store), "NativeSaves");
     web.addJavascriptInterface(new EditorBridge(), "NativeEditor");
     web.setWebViewClient(
         new WebViewClient() {
@@ -55,8 +55,12 @@ public final class EditorActivity extends ControllerActivity {
                   || !"editor.gameplayer.local".equals(r.getUrl().getHost()))
                 throw new IOException();
               String path = Io.safePath(r.getUrl().getPath());
-              if (!path.startsWith("editor/") && !path.startsWith("vendor/"))
-                throw new IOException();
+              if (path.equals("locale.js"))
+                return GameWebClient.response(
+                    "application/javascript", 200, "OK", Ui.webLocale(EditorActivity.this));
+              if (!path.equals("i18n.js")
+                  && !path.startsWith("editor/")
+                  && !path.startsWith("vendor/")) throw new IOException();
               return GameWebClient.response(
                   GameWebClient.mime(path),
                   200,
@@ -122,9 +126,9 @@ public final class EditorActivity extends ControllerActivity {
         try {
           int count = SaveImport.fromGame(EditorActivity.this, game, store);
           runOnUiThread(() -> js("SaveEditor.refresh()"));
-          report(count + " salvataggi importati. I file già presenti sono conservati.", false);
+          report(getResources().getQuantityString(R.plurals.saves_imported, count, count), false);
         } catch (Exception e) {
-          report(e.getMessage(), true);
+          report(Ui.message(EditorActivity.this, e), true);
         }
       });
     }
@@ -133,7 +137,7 @@ public final class EditorActivity extends ControllerActivity {
     public void exportFile(String key) {
       runOnUiThread(() -> {
         try {
-          if (!store.exists(key)) throw new IOException("Seleziona un salvataggio");
+          if (!store.exists(key)) throw new IOException(getString(R.string.select_save));
           exportKey = key;
           Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
           i.setType("application/octet-stream");
@@ -158,10 +162,10 @@ public final class EditorActivity extends ControllerActivity {
       return;
     }
     new PadDialog.Builder(this)
-        .setTitle("Modifiche non salvate")
-        .setMessage("Vuoi uscire e scartare le modifiche?")
-        .setPositiveButton("Scarta ed esci", (d, w) -> finish())
-        .setNegativeButton("Continua a modificare", null)
+        .setTitle(getString(R.string.unsaved_changes))
+        .setMessage(getString(R.string.discard_confirm))
+        .setPositiveButton(getString(R.string.discard_exit), (d, w) -> finish())
+        .setNegativeButton(getString(R.string.keep_editing), null)
         .show();
   }
 
@@ -180,8 +184,7 @@ public final class EditorActivity extends ControllerActivity {
             if (c != null && c.moveToFirst()) name = c.getString(0);
           }
           if (!name.matches("[A-Za-z0-9_-]{1,100}\\.(rpgsave|rmmzsave|json)"))
-            throw new IOException(
-                "Scegli un file .rpgsave, .rmmzsave o .json con un nome semplice");
+            throw new IOException(getString(R.string.save_file_hint));
           String text = Io.text(getContentResolver().openInputStream(uri));
           final String key = name;
           long sourceTime = 0;
@@ -209,7 +212,7 @@ public final class EditorActivity extends ControllerActivity {
                       + ");return true;}catch(e){return e.message;}})()",
                   validation -> {
                     if (!"true".equals(validation)) {
-                      report("Importazione rifiutata: " + validation, true);
+                      report(getString(R.string.import_rejected, validation), true);
                       return;
                     }
                     worker.execute(() -> {
@@ -217,14 +220,14 @@ public final class EditorActivity extends ControllerActivity {
                         store.importFile(key, text, modified);
                         runOnUiThread(
                             () -> js("SaveEditor.refresh(" + JSONObject.quote(key) + ")"));
-                        report("Importato " + key + ". Premi Apri per modificarlo.", false);
+                        report(getString(R.string.imported_file, key), false);
                       } catch (Exception e) {
-                        report(e.getMessage(), true);
+                        report(Ui.message(EditorActivity.this, e), true);
                       }
                     });
                   }));
         } catch (Exception e) {
-          report(e.getMessage(), true);
+          report(Ui.message(EditorActivity.this, e), true);
         }
       });
     if (request == 32) {
@@ -232,14 +235,14 @@ public final class EditorActivity extends ControllerActivity {
       worker.execute(() -> {
         try {
           String text = store.read(key);
-          if (text == null) throw new IOException("Salvataggio non trovato");
+          if (text == null) throw new IOException(getString(R.string.save_missing));
           try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-            if (out == null) throw new IOException("Destinazione non disponibile");
+            if (out == null) throw new IOException(getString(R.string.destination_unavailable));
             out.write(text.getBytes(StandardCharsets.UTF_8));
           }
-          report("Esportato " + key, false);
+          report(getString(R.string.exported_file, key), false);
         } catch (Exception e) {
-          report(e.getMessage(), true);
+          report(Ui.message(EditorActivity.this, e), true);
         }
       });
     }

@@ -1,6 +1,5 @@
 package it.gameplayer;
 
-import android.content.ContentResolver;
 import android.text.Html;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -30,11 +29,14 @@ final class GameScanner {
   }
 
   static Result scan(
-      ContentResolver resolver, List<String> roots, AtomicBoolean cancel, Listener listener) {
+      android.content.Context context,
+      List<String> roots,
+      AtomicBoolean cancel,
+      Listener listener) {
     Result result = new Result();
     Set<String> seen = new HashSet<>();
     for (String root : roots) {
-      DocumentTree tree = new DocumentTree(resolver, root);
+      DocumentTree tree = new DocumentTree(context.getContentResolver(), root);
       ArrayDeque<Folder> pending = new ArrayDeque<>();
       pending.add(
           new Folder(tree.root(), tree.root().substring(tree.root().lastIndexOf('/') + 1), ""));
@@ -53,14 +55,14 @@ final class GameScanner {
               }
               if (e.name.equalsIgnoreCase("index.htm")) index = e;
             }
-          if (index != null) result.games.add(describe(tree, folder, index));
+          if (index != null) result.games.add(describe(context, tree, folder, index));
           else
             for (DocumentTree.Entry e : entries) {
               if (cancel.get()) break;
               if (e.directory()) pending.add(new Folder(e.id, e.name, folder.path + "/" + e.name));
             }
         } catch (Exception e) {
-          result.errors.add(folder.path + ": " + e.getMessage());
+          result.errors.add(folder.path + ": " + Ui.message(context, e));
         }
         tree.clearCache();
         result.folders++;
@@ -71,7 +73,8 @@ final class GameScanner {
     return result;
   }
 
-  private static Game describe(DocumentTree tree, Folder folder, DocumentTree.Entry entry)
+  private static Game describe(
+      android.content.Context context, DocumentTree tree, Folder folder, DocumentTree.Entry entry)
       throws Exception {
     Game game = new Game();
     game.id = Io.hash(tree.tree.getAuthority() + ":" + entry.id);
@@ -84,7 +87,7 @@ final class GameScanner {
     if (tree.resolve(folder.id, "js/rmmz_core.js") != null) game.engine = "MZ";
     else if (tree.resolve(folder.id, "js/rpg_core.js") != null) game.engine = "MV";
     String html = tree.read(folder.id, entry.name);
-    GameFiles.verifyStartup(tree, folder.id, entry.name, html);
+    GameFiles.verifyStartup(context, tree, folder.id, entry.name, html);
     String declaredEngine = GameFiles.engine(GameFiles.localScripts(html, entry.name));
     if (!declaredEngine.equals("HTML5")) game.engine = declaredEngine;
     try {

@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const t = window.PlayerI18n.t;
   if (typeof window.require === "function" || !window.NativeDesktop) return;
 
   function fail(code, message) {
@@ -9,7 +10,7 @@
   }
   function string(value) {
     if (typeof value !== "string")
-      fail("ERR_INVALID_ARG_TYPE", "Il percorso deve essere una stringa");
+      fail("ERR_INVALID_ARG_TYPE", t("path_string"));
     return value;
   }
   function normalize(value) {
@@ -111,10 +112,10 @@
       source.includes("\\") ||
       /^[A-Za-z][A-Za-z0-9+.-]*:/.test(source)
     )
-      fail("EACCES", "Percorso desktop non consentito");
+      fail("EACCES", t("desktop_path"));
     const result = resolve(source);
     if (result !== "/game" && !result.startsWith("/game/"))
-      fail("EACCES", "Accesso consentito soltanto ai file del gioco corrente");
+      fail("EACCES", t("desktop_access"));
     return result;
   }
   function call(operation, filename, data = "") {
@@ -122,7 +123,7 @@
       NativeDesktop.call(operation, filePath(filename), data),
     );
     if (!result.ok)
-      fail(result.code || "EIO", result.error || "Errore nei file del gioco");
+      fail(result.code || "EIO", result.error || t("game_files_error"));
     return result.value;
   }
   function encoding(options, fallback = null) {
@@ -137,7 +138,7 @@
       value === "hex"
     )
       return value;
-    fail("ERR_INVALID_ARG_VALUE", "Codifica non supportata: " + name);
+    fail("ERR_INVALID_ARG_VALUE", t("encoding", name));
   }
   function decode(bytes, type = "utf8") {
     if (type === "utf8") return new TextDecoder().decode(bytes);
@@ -173,15 +174,11 @@
     },
     writeFileSync(filename, data, options) {
       if (options?.flag && options.flag !== "w")
-        fail("ENOSYS", "Modalità di scrittura non supportata");
+        fail("ENOSYS", t("write_mode"));
       const type = encoding(options, "utf8");
-      if (type !== "utf8")
-        fail("ENOSYS", "La scrittura dei salvataggi richiede UTF-8");
+      if (type !== "utf8") fail("ENOSYS", t("save_utf8"));
       if (typeof data !== "string")
-        fail(
-          "ERR_INVALID_ARG_TYPE",
-          "La scrittura richiede un salvataggio testuale",
-        );
+        fail("ERR_INVALID_ARG_TYPE", t("save_text"));
       call("write", filename, data);
     },
     existsSync(filename) {
@@ -200,7 +197,7 @@
         options?.withFileTypes ||
         encoding(options, "utf8") !== "utf8"
       )
-        fail("ENOSYS", "Opzioni di lettura cartella non supportate");
+        fail("ENOSYS", t("directory_options"));
       return call("list", filename);
     },
     mkdirSync(filename, options) {
@@ -240,8 +237,7 @@
   const fsModule = new Proxy(fs, {
     get(target, name) {
       if (name in target || typeof name === "symbol") return target[name];
-      return () =>
-        fail("ENOSYS", "Funzione desktop non supportata: fs." + name);
+      return () => fail("ENOSYS", t("desktop_function", name));
     },
   });
   const process = {
@@ -277,10 +273,7 @@
       case "node:process":
         return process;
       default:
-        return fail(
-          "MODULE_NOT_FOUND",
-          "Modulo desktop non supportato su Android: " + name,
-        );
+        return fail("MODULE_NOT_FOUND", t("desktop_module", name));
     }
   };
   window.process = process;

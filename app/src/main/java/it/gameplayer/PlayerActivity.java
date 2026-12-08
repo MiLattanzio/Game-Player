@@ -66,7 +66,10 @@ public final class PlayerActivity extends ControllerActivity {
     setContentView(root);
     root.setOnApplyWindowInsetsListener((v, insets) -> {
       android.graphics.Insets edges =
-          insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+          insets.getInsets(
+              WindowInsets.Type.systemBars()
+                  | WindowInsets.Type.displayCutout()
+                  | WindowInsets.Type.ime());
       v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
       return insets;
     });
@@ -87,7 +90,7 @@ public final class PlayerActivity extends ControllerActivity {
     settings.setSupportMultipleWindows(false);
     settings.setBuiltInZoomControls(false);
     SaveStore store = SaveStore.open(new File(getFilesDir(), "saves/" + game.id));
-    web.addJavascriptInterface(new SaveBridge(store), "NativeSaves");
+    web.addJavascriptInterface(new SaveBridge(this, store), "NativeSaves");
     web.addJavascriptInterface(new PlayerBridge(), "NativePlayer");
     if (getSharedPreferences("settings", 0).getBoolean("desktopCompatibility", false))
       web.addJavascriptInterface(new DesktopBridge(this, game, store), "NativeDesktop");
@@ -128,7 +131,7 @@ public final class PlayerActivity extends ControllerActivity {
           }
         });
     applySettings();
-    TextView loading = Ui.text(this, "Apertura di " + game.title + "…", 18, Ui.TEXT);
+    TextView loading = Ui.text(this, getString(R.string.opening_game, game.title), 18, Ui.TEXT);
     loading.setGravity(Gravity.CENTER);
     root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
     new Thread(
@@ -136,10 +139,9 @@ public final class PlayerActivity extends ControllerActivity {
               try {
                 DocumentTree tree = new DocumentTree(getContentResolver(), game.tree);
                 if (tree.resolve(game.folder, game.entry) == null)
-                  throw new java.io.IOException(
-                      "Il gioco non è più disponibile. Ricollega la cartella dalla libreria.");
+                  throw new java.io.IOException(getString(R.string.game_unavailable));
                 GameFiles.verifyStartup(
-                    tree, game.folder, game.entry, tree.read(game.folder, game.entry));
+                    this, tree, game.folder, game.entry, tree.read(game.folder, game.entry));
                 client.preparePlugins();
                 SaveImport.fromGame(this, game, store);
                 runOnUiThread(() -> {
@@ -153,9 +155,9 @@ public final class PlayerActivity extends ControllerActivity {
                 runOnUiThread(() -> {
                   if (!isDestroyed())
                     new PadDialog.Builder(this)
-                        .setTitle("Impossibile aprire il gioco")
-                        .setMessage(e.getMessage())
-                        .setPositiveButton("Torna alla libreria", (d, w) -> finish())
+                        .setTitle(getString(R.string.open_failed))
+                        .setMessage(Ui.message(PlayerActivity.this, e))
+                        .setPositiveButton(getString(R.string.return_library), (d, w) -> finish())
                         .setOnCancelListener(d -> finish())
                         .show();
                 });
@@ -186,17 +188,15 @@ public final class PlayerActivity extends ControllerActivity {
     failed.destroy();
     if (touch != null) root.removeView(touch);
     new PadDialog.Builder(this)
-        .setTitle("Il motore web si è arrestato")
-        .setMessage(
-            "Il gioco non può continuare in questa sessione. Puoi riaprirlo oppure tornare alla"
-                + " libreria. I salvataggi già scritti restano disponibili.")
+        .setTitle(getString(R.string.web_crashed))
+        .setMessage(getString(R.string.web_crashed_body))
         .setPositiveButton(
-            "Riapri",
+            getString(R.string.reopen),
             (d, w) -> {
               startActivity(new Intent(this, PlayerActivity.class).putExtra("game", game.id));
               finish();
             })
-        .setNegativeButton("Libreria", (d, w) -> finish())
+        .setNegativeButton(getString(R.string.library), (d, w) -> finish())
         .setOnCancelListener(d -> finish())
         .show();
   }
@@ -416,13 +416,13 @@ public final class PlayerActivity extends ControllerActivity {
     js("window.PlayerTools&&PlayerTools.close();window.GamePlayer&&GamePlayer.pause(true)");
     menuOpen = true;
     String[] options = {
-      "Riprendi",
+      getString(R.string.resume),
       "Cheat editor",
-      "Salvataggi",
-      "Controlli e preferenze",
-      "Torna alla libreria",
-      "Plugin del gioco",
-      "Riavvia gioco"
+      getString(R.string.saves),
+      getString(R.string.settings_title),
+      getString(R.string.return_library),
+      getString(R.string.game_plugins),
+      getString(R.string.restart_game)
     };
     AlertDialog dialog =
         new PadDialog.Builder(this)
@@ -444,21 +444,19 @@ public final class PlayerActivity extends ControllerActivity {
                         new Intent(this, PluginsActivity.class).putExtra("game", game.id));
                   if (n == 6)
                     new PadDialog.Builder(this)
-                        .setTitle("Riavviare il gioco?")
-                        .setMessage(
-                            "Verrà applicata la configurazione plugin salvata. I progressi non"
-                                + " salvati della partita corrente saranno persi.")
+                        .setTitle(getString(R.string.restart_confirm))
+                        .setMessage(getString(R.string.restart_body))
                         .setPositiveButton(
-                            "Riavvia",
+                            getString(R.string.restart),
                             (x, y) -> {
                               startActivity(
                                   new Intent(this, PlayerActivity.class).putExtra("game", game.id));
                               finish();
                             })
-                        .setNegativeButton("Annulla", null)
+                        .setNegativeButton(getString(R.string.cancel), null)
                         .show();
                 })
-            .setNegativeButton("Chiudi", null)
+            .setNegativeButton(getString(R.string.close), null)
             .create();
     dialog.setOnDismissListener(d -> {
       menuOpen = false;
@@ -578,6 +576,8 @@ public final class PlayerActivity extends ControllerActivity {
     public void panelClosed() {
       runOnUiThread(() -> {
         panel = false;
+        WindowInsetsController insets = getWindow().getInsetsController();
+        if (insets != null) insets.hide(WindowInsets.Type.ime());
         release();
         if (touch != null) touch.setVisibility(View.VISIBLE);
       });

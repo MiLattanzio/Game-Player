@@ -1,5 +1,13 @@
 # Verifiche tecniche
 
+## Localizzazione
+
+La versione 0.1.22 include 69 test JavaScript e i controlli Java su archivi e salvataggi. I controlli delle traduzioni verificano chiavi, parametri, quantità, lingua alternativa e conservazione letterale dei nomi forniti dai giochi. Compilazione locale e lint Android completati senza errori.
+
+Sul dispositivo Android 13 è stata eseguita la modalità `localizationOnly` di `DeviceChecks` sia con lingua automatica italiana sia con la lingua dell'app impostata su inglese. Verificati risorse native, plurali, messaggi di errore, preferenze esistenti, dialoghi con controller, HTML5 con Xbox A, etichette statiche e dinamiche del save editor, categorie tradotte, scrittura e backup di salvataggi sintetici e navigazione del cheat editor. Il catalogo sintetico viene rimosso e la libreria originale ripristinata al termine. La lingua dell'app è stata riportata alla selezione automatica.
+
+Su Android 12 la lingua segue il sistema; la selezione per la sola app è esposta ad Android 13 e successivi tramite `locales_config.xml`. I contenuti forniti dai giochi non vengono tradotti dal player.
+
 ## Controlli locali
 
 ```sh
@@ -58,6 +66,10 @@ Le modalità opzionali si selezionano con `-e nome true`:
 | `soundCheck` | Separazione dell'archivio musicale dalla configurazione |
 
 Le verifiche specializzate richiedono un gioco compatibile, scelto al momento tramite l'argomento `gameId`. La modalità `pluginCheck` accetta facoltativamente `locale` e `localizationKey`; nessuna chiave di dialogo di un gioco reale è incorporata nei test. I controlli dell'editor usano un file temporaneo eliminato al termine.
+
+### Tastiera nel cheat editor
+
+Con una partita avviata, apri il cheat editor e tocca un campo numerico anche nelle righe in fondo all'elenco. In portrait e landscape, verifica che il pannello termini sopra la tastiera e che il campo selezionato e il relativo pulsante **Applica** siano visibili. Ripeti con il campo di ricerca e con la navigazione tramite controller. Chiudi e riapri la tastiera e il pannello: l'area di gioco deve recuperare l'altezza originale, senza applicare modifiche ai valori per il solo cambio di focus o orientamento.
 
 ## Dati diagnostici
 

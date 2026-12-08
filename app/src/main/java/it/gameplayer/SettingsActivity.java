@@ -17,10 +17,36 @@ public final class SettingsActivity extends ControllerActivity {
     render();
   }
 
+  private String optionLabel(String value) {
+    switch (value) {
+      case "Automatici":
+        return getString(R.string.touch_auto);
+      case "Sempre visibili":
+        return getString(R.string.touch_always);
+      case "Nascosti":
+        return getString(R.string.touch_hidden);
+      case "Automatico":
+        return getString(R.string.automatic);
+      case "Orizzontale":
+        return getString(R.string.landscape);
+      case "Verticale":
+        return getString(R.string.portrait);
+      case "Puntatore":
+        return getString(R.string.pointer);
+      case "Pulsanti rimappabili":
+        return getString(R.string.mapped_buttons);
+      default:
+        return value;
+    }
+  }
+
+  private String[] labels(String[] values) {
+    return java.util.Arrays.stream(values).map(this::optionLabel).toArray(String[]::new);
+  }
+
   private void render() {
     LinearLayout root =
-        Ui.screen(
-            this, "Controlli e preferenze", "Xbox, Bluetooth e USB · A conferma · B indietro");
+        Ui.screen(this, getString(R.string.settings_title), getString(R.string.settings_hint));
     ScrollView scroll = new ScrollView(this);
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     body = Ui.column(this);
@@ -30,42 +56,41 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Compatibilità plugin desktop: "
-                + (p.getBoolean("desktopCompatibility", false) ? "Attiva" : "Disattiva"),
+            getString(
+                R.string.desktop_setting,
+                getString(
+                    p.getBoolean("desktopCompatibility", false)
+                        ? R.string.enabled
+                        : R.string.disabled)),
             () ->
                 new PadDialog.Builder(this)
-                    .setTitle("Compatibilità plugin desktop")
-                    .setMessage(
-                        "Impostazione globale per tutti i giochi. Supporta le funzioni comuni di"
-                            + " require, percorsi e lettura dei file. Le scritture sono limitate ai"
-                            + " salvataggi del player. I moduli nativi desktop non sono"
-                            + " supportati.\n\n"
-                            + "La modifica si applica alla prossima apertura del gioco.")
+                    .setTitle(getString(R.string.desktop_title))
+                    .setMessage(getString(R.string.desktop_body))
                     .setPositiveButton(
-                        "Attiva",
+                        getString(R.string.enable),
                         (d, w) -> {
                           p.edit().putBoolean("desktopCompatibility", true).apply();
                           render();
                         })
                     .setNeutralButton(
-                        "Disattiva",
+                        getString(R.string.disable),
                         (d, w) -> {
                           p.edit().putBoolean("desktopCompatibility", false).apply();
                           render();
                         })
-                    .setNegativeButton("Annulla", null)
+                    .setNegativeButton(getString(R.string.cancel), null)
                     .show()));
     Ui.add(
         body,
         Ui.button(
             this,
-            "Controlli touch: " + p.getString("touch", "Automatici"),
+            getString(R.string.touch_setting, optionLabel(p.getString("touch", "Automatici"))),
             () -> {
               String[] options = {"Automatici", "Sempre visibili", "Nascosti"};
               new PadDialog.Builder(this)
-                  .setTitle("Controlli su schermo")
+                  .setTitle(getString(R.string.touch_title))
                   .setItems(
-                      options,
+                      labels(options),
                       (d, i) -> {
                         p.edit().putString("touch", options[i]).apply();
                         render();
@@ -76,13 +101,15 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Orientamento: " + p.getString("orientation", "Automatico"),
+            getString(
+                R.string.orientation_setting,
+                optionLabel(p.getString("orientation", "Automatico"))),
             () -> {
               String[] options = {"Automatico", "Orizzontale", "Verticale"};
               new PadDialog.Builder(this)
-                  .setTitle("Orientamento del gioco")
+                  .setTitle(getString(R.string.orientation_title))
                   .setItems(
-                      options,
+                      labels(options),
                       (d, i) -> {
                         p.edit().putString("orientation", options[i]).apply();
                         render();
@@ -93,13 +120,17 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Dimensione touch: " + p.getInt("touchSize", 58) + " dp",
+            getString(R.string.touch_size_setting, p.getInt("touchSize", 58)),
             () -> {
-              String[] options = {"Compatta · 46 dp", "Media · 58 dp", "Grande · 72 dp"};
+              String[] options = {
+                getString(R.string.touch_compact),
+                getString(R.string.touch_medium),
+                getString(R.string.touch_large)
+              };
               new PadDialog.Builder(this)
-                  .setTitle("Dimensione pulsanti")
+                  .setTitle(getString(R.string.touch_size_title))
                   .setItems(
-                      options,
+                      labels(options),
                       (d, i) -> {
                         p.edit().putInt("touchSize", new int[] {46, 58, 72}[i]).apply();
                         render();
@@ -110,13 +141,13 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Zona morta stick: " + p.getInt("deadzone", 25) + "%",
+            getString(R.string.deadzone_setting, p.getInt("deadzone", 25)),
             () -> {
               String[] options = {"15%", "25%", "35%", "45%"};
               new PadDialog.Builder(this)
-                  .setTitle("Zona morta")
+                  .setTitle(getString(R.string.deadzone_title))
                   .setItems(
-                      options,
+                      labels(options),
                       (d, i) -> {
                         p.edit().putInt("deadzone", 15 + 10 * i).apply();
                         render();
@@ -127,20 +158,21 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Stick destro: " + p.getString("rightStick", "Puntatore"),
+            getString(
+                R.string.right_stick_setting, optionLabel(p.getString("rightStick", "Puntatore"))),
             () -> {
               String[] modes = {"Puntatore", "Pulsanti rimappabili"};
               new PadDialog.Builder(this)
-                  .setTitle("Stick destro")
+                  .setTitle(R.string.right_stick)
                   .setItems(
-                      modes,
+                      labels(modes),
                       (d, i) -> {
                         p.edit().putString("rightStick", modes[i]).apply();
                         render();
                       })
                   .show();
             }));
-    Ui.add(body, Ui.text(this, "MAPPATURA PULSANTI · PROFILO XBOX", 14, Ui.GREEN));
+    Ui.add(body, Ui.text(this, getString(R.string.mapping_title), 14, Ui.GREEN));
     for (int i = 0; i < InputMapping.BUTTONS.length; i++) {
       final int n = i;
       String action = mapping.action(InputMapping.BUTTONS[i]);
@@ -149,12 +181,16 @@ public final class SettingsActivity extends ControllerActivity {
           body,
           Ui.button(
               this,
-              InputMapping.NAMES[i] + "  →  " + InputMapping.LABELS[Math.max(0, index)],
+              getString(InputMapping.NAMES[i])
+                  + "  →  "
+                  + getString(InputMapping.LABELS[Math.max(0, index)]),
               () -> {
                 new PadDialog.Builder(this)
                     .setTitle(InputMapping.NAMES[n])
                     .setItems(
-                        InputMapping.LABELS,
+                        java.util.Arrays.stream(InputMapping.LABELS)
+                            .mapToObj(this::getString)
+                            .toArray(String[]::new),
                         (d, k) -> {
                           mapping.set(InputMapping.BUTTONS[n], InputMapping.ACTIONS[k]);
                           render();
@@ -166,12 +202,12 @@ public final class SettingsActivity extends ControllerActivity {
         body,
         Ui.button(
             this,
-            "Ripristina mappatura Xbox",
+            getString(R.string.reset_mapping),
             () -> {
               mapping.reset();
               p.edit().putString("rightStick", "Puntatore").apply();
               render();
             }));
-    Ui.add(body, Ui.button(this, "Indietro", this::finish));
+    Ui.add(body, Ui.button(this, getString(R.string.back), this::finish));
   }
 }

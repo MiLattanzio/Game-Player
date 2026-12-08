@@ -20,8 +20,7 @@ final class Library {
           for (int i = 0; i < a.length(); i++) games.add(Game.from(a.getJSONObject(i)));
         if (r != null) for (int i = 0; i < r.length(); i++) roots.add(r.getString(i));
       } catch (Exception e) {
-        throw new IllegalStateException(
-            "Libreria non leggibile. I dati originali sono conservati.", e);
+        throw new IllegalStateException(context.getString(R.string.library_unreadable), e);
       }
   }
 

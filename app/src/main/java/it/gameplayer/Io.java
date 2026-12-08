@@ -9,13 +9,13 @@ final class Io {
   static final int MAX_TEXT = 32 * 1024 * 1024;
 
   static byte[] read(InputStream input, int limit) throws IOException {
-    if (input == null) throw new IOException("File non disponibile");
+    if (input == null) throw new UserError("error_file_unavailable");
     try (InputStream in = input;
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       byte[] buffer = new byte[16384];
       int n;
       while ((n = in.read(buffer)) != -1) {
-        if (out.size() + n > limit) throw new IOException("File troppo grande");
+        if (out.size() + n > limit) throw new UserError("error_file_large");
         out.write(buffer, 0, n);
       }
       return out.toByteArray();
@@ -40,8 +40,7 @@ final class Io {
 
   static void atomic(File file, String text) throws IOException {
     File parent = file.getParentFile();
-    if (!parent.isDirectory() && !parent.mkdirs())
-      throw new IOException("Impossibile creare la cartella");
+    if (!parent.isDirectory() && !parent.mkdirs()) throw new UserError("error_create_folder");
     File pending = new File(parent, file.getName() + ".pending");
     try (FileOutputStream stream = new FileOutputStream(pending)) {
       stream.write(text.getBytes(StandardCharsets.UTF_8));
@@ -52,9 +51,9 @@ final class Io {
 
   static String safePath(String path) throws IOException {
     String p = path.startsWith("/") ? path.substring(1) : path;
-    if (p.indexOf('\0') >= 0 || p.indexOf('\\') >= 0) throw new IOException("Percorso non valido");
+    if (p.indexOf('\0') >= 0 || p.indexOf('\\') >= 0) throw new UserError("error_path");
     for (String segment : p.split("/", -1))
-      if (segment.equals("..") || segment.equals(".")) throw new IOException("Percorso non valido");
+      if (segment.equals("..") || segment.equals(".")) throw new UserError("error_path");
     return p;
   }
 }

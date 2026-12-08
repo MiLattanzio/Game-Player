@@ -1,10 +1,12 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Salvataggi · GamePlayer</title>
+    <title data-i18n="editor_title">Saves · GamePlayer</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="../locale.js"></script>
+    <script src="../i18n.js"></script>
     <script src="../vendor/lz-string.js"></script>
     <script src="../vendor/pako.js"></script>
     <script src="codec.js"></script>
@@ -13,54 +15,64 @@
     <header>
       <div>
         <span class="eyebrow">GAMEPLAYER / SAVE EDITOR</span>
-        <h1 id="title">Salvataggi</h1>
+        <h1 id="title" data-i18n="saves">Saves</h1>
         <p id="engine" class="engine"></p>
       </div>
-      <button id="back">Indietro</button>
+      <button id="back" data-i18n="back">Back</button>
     </header>
     <div class="toolbar">
-      <button id="import">Importa file</button
-      ><button id="folder">Importa dalla cartella del gioco</button
-      ><button id="refresh">Aggiorna elenco</button>
+      <button id="import" data-i18n="import_file">Import file</button
+      ><button id="folder" data-i18n="import_folder">
+        Import from game folder</button
+      ><button id="refresh" data-i18n="refresh">Refresh list</button>
     </div>
     <div class="slotbar">
-      <label for="slots">Salvataggio</label
+      <label for="slots" data-i18n="save_slot">Save file</label
       ><select id="slots">
-        <option value="">Seleziona un file</option></select
-      ><button id="open">Apri</button><button id="export">Esporta</button
-      ><button id="restore">Ripristina backup</button>
+        <option value="" data-i18n="select_file">Select a file</option></select
+      ><button id="open" data-i18n="open">Open</button
+      ><button id="export" data-i18n="export">Export</button
+      ><button id="restore" data-i18n="restore_backup">Restore backup</button>
     </div>
-    <p id="status" role="status">
-      Seleziona uno slot oppure importa un salvataggio MV, MZ o JSON.
+    <p id="status" role="status" data-i18n="editor_hint">
+      Select a slot or import an MV, MZ or JSON save.
     </p>
-    <nav id="tabs" aria-label="Sezioni salvataggio"></nav>
+    <nav
+      id="tabs"
+      data-i18n-aria-label="save_sections"
+      aria-label="Save sections"
+    ></nav>
     <div class="filter">
       <input
         id="search"
         type="search"
-        placeholder="Cerca nome, ID o percorso"
-        aria-label="Cerca valori"
+        data-i18n-placeholder="search_placeholder"
+        placeholder="Search by name, ID or path"
+        data-i18n-aria-label="search_values"
+        aria-label="Search values"
       /><span id="count"></span>
     </div>
     <main id="fields">
       <div class="empty">
-        <h2>I tuoi progressi, sotto controllo.</h2>
-        <p>
-          Modifica party, inventario, switch e variabili. I dati dei plugin
-          vengono conservati e ogni scrittura crea una copia di backup.
+        <h2 data-i18n="editor_empty_title">Your progress, under control.</h2>
+        <p data-i18n="editor_empty_body">
+          Edit party, inventory, switches and variables. Plugin data is
+          preserved and every write creates a backup.
         </p>
-        <p>
-          Chiudi e ricarica la partita per applicare un salvataggio modificato.
+        <p data-i18n="reload_save_hint">
+          Close and reload the game session to apply an edited save.
         </p>
       </div>
     </main>
     <div class="pagination">
-      <button id="previous">← Precedenti</button><span id="page"></span
-      ><button id="next">Successivi →</button>
+      <button id="previous" data-i18n="previous">← Previous</button
+      ><span id="page"></span><button id="next" data-i18n="next">Next →</button>
     </div>
     <footer>
-      <span id="changes">Nessuna modifica</span
-      ><button id="save" class="primary">Salva modifiche</button>
+      <span id="changes" data-i18n="no_changes">No changes</span
+      ><button id="save" class="primary" data-i18n="save_changes">
+        Save changes
+      </button>
     </footer>
     <script src="editor.js"></script>
   </body>

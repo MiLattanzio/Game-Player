@@ -17,31 +17,41 @@ public final class PluginsActivity extends ControllerActivity {
   private String query = "";
   private int filter;
   private boolean ready;
-  private static final String[] FILTERS = {
-    "Tutti", "Attivi", "Disattivati", "Modificati", "File mancanti"
-  };
+  private String[] FILTERS;
+
+  private String[] filtersLabels() {
+    return new String[] {
+      getString(R.string.all),
+      getString(R.string.plugins_active),
+      getString(R.string.plugins_disabled),
+      getString(R.string.plugins_modified),
+      getString(R.string.plugins_missing)
+    };
+  }
 
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    FILTERS = filtersLabels();
     game = new Library(this).find(getIntent().getStringExtra("game"));
     if (game == null) {
       finish();
       return;
     }
     catalog = new GamePlugins(this, game);
-    LinearLayout root = Ui.screen(this, game.title, Ui.engine(game) + " · Plugin");
+    LinearLayout root =
+        Ui.screen(this, game.title, Ui.engine(game) + " · " + getString(R.string.plugins));
     ((TextView) root.getChildAt(0)).setTextSize(22);
     for (int i = 0; i < 2; i++)
       ((LinearLayout.LayoutParams) root.getChildAt(i).getLayoutParams()).bottomMargin =
           Ui.dp(this, 4);
     LinearLayout bar = Ui.row(this);
-    Ui.weighted(bar, Ui.button(this, "Cerca · X", this::search));
-    Ui.weighted(bar, Ui.button(this, "Filtra · Y", this::filters));
-    Ui.weighted(bar, Ui.button(this, "Strumenti · ☰", this::tools));
-    Ui.weighted(bar, Ui.button(this, "Salva", this::save));
+    Ui.weighted(bar, Ui.button(this, getString(R.string.search_shortcut), this::search));
+    Ui.weighted(bar, Ui.button(this, getString(R.string.filter_shortcut), this::filters));
+    Ui.weighted(bar, Ui.button(this, getString(R.string.tools_shortcut), this::tools));
+    Ui.weighted(bar, Ui.button(this, getString(R.string.save), this::save));
     Ui.add(root, bar);
-    status = Ui.text(this, "Lettura dei plugin…", 13, Ui.MUTED);
+    status = Ui.text(this, getString(R.string.reading_plugins), 13, Ui.MUTED);
     Ui.add(root, status);
     list = new ListView(this);
     list.setDividerHeight(Ui.dp(this, 1));
@@ -79,14 +89,18 @@ public final class PluginsActivity extends ControllerActivity {
             title.setText(plugin.name);
             title.setTextColor(catalog.enabled(plugin, draft) ? Ui.GREEN : Ui.TEXT);
             String text =
-                (catalog.enabled(plugin, draft) ? "Attivo" : "Disattivato")
-                    + " · Originale: "
-                    + (plugin.original ? "attivo" : "disattivato")
-                    + (draft.containsKey(plugin.name) ? " · Personalizzato" : "")
-                    + (!plugin.present ? " · FILE ASSENTE" : "")
+                (catalog.enabled(plugin, draft)
+                        ? getString(R.string.plugin_on)
+                        : getString(R.string.plugin_off))
+                    + getString(R.string.plugin_original)
+                    + (plugin.original
+                        ? getString(R.string.plugin_original_on)
+                        : getString(R.string.plugin_original_off))
+                    + (draft.containsKey(plugin.name) ? getString(R.string.plugin_customized) : "")
+                    + (!plugin.present ? getString(R.string.plugin_file_missing) : "")
                     + (plugin.requires.isEmpty()
                         ? ""
-                        : " · Richiede: " + String.join(", ", plugin.requires));
+                        : getString(R.string.plugin_requires) + String.join(", ", plugin.requires));
             detail.setText(text);
             detail.setMaxLines(2);
             return row;
@@ -101,8 +115,7 @@ public final class PluginsActivity extends ControllerActivity {
                 Map<String, Boolean> settings = catalog.read();
                 DocumentTree tree = new DocumentTree(getContentResolver(), game.tree);
                 if (tree.resolve(game.folder, "js/plugins.js") == null)
-                  throw new java.io.IOException(
-                      "Questo gioco non contiene un elenco plugin RPG Maker (js/plugins.js).");
+                  throw new java.io.IOException(getString(R.string.no_plugin_list));
                 catalog.load(tree, game);
                 runOnUiThread(() -> {
                   if (isDestroyed()) return;
@@ -115,7 +128,7 @@ public final class PluginsActivity extends ControllerActivity {
                 });
               } catch (Exception e) {
                 runOnUiThread(() -> {
-                  if (!isDestroyed()) status.setText(e.getMessage());
+                  if (!isDestroyed()) status.setText(Ui.message(PluginsActivity.this, e));
                 });
               }
             },
@@ -139,15 +152,14 @@ public final class PluginsActivity extends ControllerActivity {
     }
     int problems = catalog.issues(draft).size();
     status.setText(
-        catalog.plugins.size()
-            + " plugin · "
-            + active
-            + " attivi · "
-            + FILTERS[filter]
+        getString(R.string.plugins_count, catalog.plugins.size(), active, FILTERS[filter])
             + (query.isEmpty() ? "" : " · “" + query + "”")
-            + (problems == 0 ? "" : " · " + problems + " dipendenze/file da verificare")
-            + (draft.equals(saved) ? "" : " · Modifiche non salvate")
-            + "\nLe modifiche valgono dal prossimo avvio. I file originali restano invariati.");
+            + (problems == 0
+                ? ""
+                : getResources()
+                    .getQuantityString(R.plurals.plugin_problem_count, problems, problems))
+            + (draft.equals(saved) ? "" : getString(R.string.plugins_unsaved))
+            + getString(R.string.plugins_next_start));
     adapter.notifyDataSetChanged();
     if (!visible.isEmpty()) list.setSelection(Math.min(selection, visible.size() - 1));
   }
@@ -157,7 +169,10 @@ public final class PluginsActivity extends ControllerActivity {
         .setTitle(plugin.name)
         .setItems(
             new String[] {
-              "Attiva e includi dipendenze", "Disattiva", "Usa lo stato originale", "Dettagli"
+              getString(R.string.enable_dependencies),
+              getString(R.string.disable),
+              getString(R.string.use_original),
+              getString(R.string.details)
             },
             (d, n) -> {
               try {
@@ -170,12 +185,14 @@ public final class PluginsActivity extends ControllerActivity {
                       .setMessage(
                           plugin.description
                               + "\n\n"
-                              + (plugin.present ? "File disponibile" : "File non trovato")
-                              + "\nDipendenze riconosciute: "
+                              + (plugin.present
+                                  ? getString(R.string.file_available)
+                                  : getString(R.string.file_missing))
+                              + getString(R.string.recognized_dependencies)
                               + (plugin.requires.isEmpty()
-                                  ? "nessuna dichiarata"
+                                  ? getString(R.string.no_dependencies)
                                   : String.join(", ", plugin.requires)))
-                      .setPositiveButton("Chiudi", null)
+                      .setPositiveButton(getString(R.string.close), null)
                       .show();
                 }
                 refresh();
@@ -183,7 +200,7 @@ public final class PluginsActivity extends ControllerActivity {
                 Ui.error(this, e);
               }
             })
-        .setNegativeButton("Chiudi", null)
+        .setNegativeButton(getString(R.string.close), null)
         .show();
   }
 
@@ -193,28 +210,28 @@ public final class PluginsActivity extends ControllerActivity {
     input.setSingleLine(true);
     input.setText(query);
     new PadDialog.Builder(this)
-        .setTitle("Cerca plugin")
+        .setTitle(getString(R.string.search_plugins))
         .setView(input)
         .setPositiveButton(
-            "Cerca",
+            getString(R.string.search),
             (d, w) -> {
               query = input.getText().toString().trim();
               refresh();
             })
         .setNeutralButton(
-            "Tutti",
+            getString(R.string.all),
             (d, w) -> {
               query = "";
               refresh();
             })
-        .setNegativeButton("Annulla", null)
+        .setNegativeButton(getString(R.string.cancel), null)
         .show();
   }
 
   private void filters() {
     if (!ready) return;
     new PadDialog.Builder(this)
-        .setTitle("Filtra plugin")
+        .setTitle(getString(R.string.filter_plugins))
         .setItems(
             FILTERS,
             (d, n) -> {
@@ -229,13 +246,13 @@ public final class PluginsActivity extends ControllerActivity {
     List<String> labels =
         new ArrayList<>(
             Arrays.asList(
-                "Verifica dipendenze",
-                "Ripara dipendenze dei plugin attivi",
-                "Ripristina configurazione originale"));
+                getString(R.string.check_dependencies),
+                getString(R.string.repair_dependencies),
+                getString(R.string.restore_plugin_config)));
     if (catalog.find("DKTools_Localization") != null)
-      labels.add("Attiva localizzazione e dipendenze");
+      labels.add(getString(R.string.enable_localization));
     new PadDialog.Builder(this)
-        .setTitle("Plugin · Strumenti")
+        .setTitle(getString(R.string.plugin_tools))
         .setItems(
             labels.toArray(new String[0]),
             (d, n) -> {
@@ -243,11 +260,10 @@ public final class PluginsActivity extends ControllerActivity {
                 if (n == 0) {
                   List<String> issues = catalog.issues(draft);
                   new PadDialog.Builder(this)
-                      .setTitle("Verifica plugin")
+                      .setTitle(getString(R.string.check_plugins))
                       .setMessage(
                           issues.isEmpty()
-                              ? "File presenti e dipendenze riconosciute attive. I plugin possono"
-                                  + " richiedere altre funzioni specifiche del gioco."
+                              ? getString(R.string.plugins_valid)
                               : String.join("\n", issues))
                       .setPositiveButton("OK", null)
                       .show();
@@ -255,17 +271,15 @@ public final class PluginsActivity extends ControllerActivity {
                 if (n == 1) catalog.repair(draft);
                 if (n == 2) {
                   new PadDialog.Builder(this)
-                      .setTitle("Ripristinare gli stati originali?")
-                      .setMessage(
-                          "Le personalizzazioni di questo gioco saranno rimosse quando premi"
-                              + " Salva.")
+                      .setTitle(getString(R.string.restore_plugin_confirm))
+                      .setMessage(getString(R.string.restore_plugin_body))
                       .setPositiveButton(
-                          "Ripristina",
+                          getString(R.string.restore),
                           (x, y) -> {
                             draft.clear();
                             refresh();
                           })
-                      .setNegativeButton("Annulla", null)
+                      .setNegativeButton(getString(R.string.cancel), null)
                       .show();
                 }
                 if (n == 3) catalog.enable("DKTools_Localization", draft);
@@ -274,7 +288,7 @@ public final class PluginsActivity extends ControllerActivity {
                 Ui.error(this, e);
               }
             })
-        .setNegativeButton("Chiudi", null)
+        .setNegativeButton(getString(R.string.close), null)
         .show();
   }
 
@@ -284,7 +298,7 @@ public final class PluginsActivity extends ControllerActivity {
       if (!draft.isEmpty()) catalog.script(draft);
       catalog.save(draft);
       saved = new LinkedHashMap<>(draft);
-      Ui.toast(this, "Plugin salvati per questo gioco. Si applicano al prossimo avvio.");
+      Ui.toast(this, getString(R.string.plugins_saved));
       finish();
     } catch (Exception e) {
       Ui.error(this, e);
@@ -298,11 +312,11 @@ public final class PluginsActivity extends ControllerActivity {
       return;
     }
     new PadDialog.Builder(this)
-        .setTitle("Modifiche ai plugin")
-        .setMessage("Salvare la configurazione di questo gioco?")
-        .setPositiveButton("Salva", (d, w) -> save())
-        .setNegativeButton("Scarta", (d, w) -> finish())
-        .setNeutralButton("Continua", null)
+        .setTitle(getString(R.string.plugin_changes))
+        .setMessage(getString(R.string.save_plugin_confirm))
+        .setPositiveButton(getString(R.string.save), (d, w) -> save())
+        .setNegativeButton(getString(R.string.discard), (d, w) -> finish())
+        .setNeutralButton(getString(R.string.continue_action), null)
         .show();
   }
 

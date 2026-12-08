@@ -1,11 +1,13 @@
 (function () {
   "use strict";
+  const t = window.PlayerI18n.t;
+  PlayerI18n.localize(document);
   const $ = (id) => document.getElementById(id),
     codec = window.SaveCodec;
   let data,
     format,
     current = "",
-    tab = "Party",
+    tab = "party",
     page = 0,
     dirty = false,
     original = "",
@@ -29,7 +31,7 @@
     if (!names.length) {
       const option = document.createElement("option");
       option.value = "";
-      option.textContent = "Nessun salvataggio";
+      option.textContent = t("no_saves");
       $("slots").append(option);
     }
     for (const name of names) {
@@ -45,9 +47,7 @@
   }
   function open(force = false) {
     if (dirty && !force) {
-      status(
-        "Ci sono modifiche non salvate. Salva oppure premi di nuovo Apri per scartarle.",
-      );
+      status(t("unsaved_open"));
       $("open").onclick = () => {
         $("open").onclick = () => open();
         open(true);
@@ -56,7 +56,7 @@
     }
     try {
       const name = $("slots").value;
-      if (!name) throw new Error("Importa o seleziona un salvataggio");
+      if (!name) throw new Error(t("select_save"));
       const text = native("read", name);
       const decoded = codec.decode(text, name);
       data = decoded.data;
@@ -65,9 +65,7 @@
       original = JSON.stringify(data);
       dirty = false;
       page = 0;
-      status(
-        current + " · " + format.toUpperCase() + " · Backup automatico attivo",
-      );
+      status(current + " · " + format.toUpperCase() + " · " + t("auto_backup"));
       render();
     } catch (e) {
       status(e.message, true);
@@ -75,9 +73,7 @@
   }
   function changed() {
     dirty = !!data && JSON.stringify(data) !== original;
-    $("changes").textContent = dirty
-      ? "Modifiche da salvare"
-      : "Nessuna modifica";
+    $("changes").textContent = dirty ? t("pending_changes") : t("no_changes");
     $("save").disabled = !dirty;
   }
   function descriptors() {
@@ -89,14 +85,14 @@
       out.push({ label, path, kind: kind || typeof value, ...options });
     };
     const ap = (path) => path.concat(codec.arrayPath(codec.get(data, path)));
-    if (tab === "Party") {
-      add("Oro", ["party", "_gold"], "number", { min: 0 });
+    if (tab === "party") {
+      add(t("gold"), ["party", "_gold"], "number", { min: 0 });
       codec.array(data.actors && data.actors._data).forEach((a, i) => {
         if (!a) return;
         const base = ap(["actors", "_data"]).concat(i),
-          name = a._name || "Attore " + i;
+          name = a._name || t("actor", i);
         [
-          ["_level", "Livello", 1],
+          ["_level", t("level"), 1],
           ["_hp", "HP", 0],
           ["_mp", "MP", 0],
           ["_tp", "TP", 0],
@@ -121,9 +117,9 @@
             ),
           );
       });
-    } else if (["Oggetti", "Armi", "Armature"].includes(tab)) {
+    } else if (["items", "weapons", "armors"].includes(tab)) {
       const kind =
-          tab === "Oggetti" ? "Items" : tab === "Armi" ? "Weapons" : "Armors",
+          tab === "items" ? "Items" : tab === "weapons" ? "Weapons" : "Armors",
         key = "_" + kind.toLowerCase(),
         inventory = data.party && data.party[key];
       if (inventory) {
@@ -142,8 +138,8 @@
             ),
           );
       }
-    } else if (tab === "Switch" || tab === "Variabili") {
-      const key = tab === "Switch" ? "switches" : "variables",
+    } else if (tab === "switches" || tab === "variables") {
+      const key = tab === "switches" ? "switches" : "variables",
         value = data[key] && data[key]._data;
       if (value) {
         const names = (database.System || {})[key] || [],
@@ -165,7 +161,7 @@
             add(
               "#" + id + " " + (names[id] || ""),
               path.concat(id),
-              tab === "Switch"
+              tab === "switches"
                 ? "boolean"
                 : v === undefined
                   ? "number"
@@ -198,7 +194,7 @@
     changed();
     $("tabs")
       .querySelectorAll("button")
-      .forEach((b) => b.classList.toggle("active", b.textContent === tab));
+      .forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
     if (!data) return;
     const query = $("search").value.toLowerCase(),
       fields = descriptors().filter((f) =>
@@ -251,11 +247,11 @@
               !Number.isFinite(next) ||
               (f.min !== undefined && next < f.min))
           )
-            throw new Error("Numero non valido");
+            throw new Error(t("invalid_number"));
           codec.set(data, f.path, next);
           row.classList.add("changed");
           changed();
-          status("Valore modificato. Premi Salva modifiche per scriverlo.");
+          status(t("value_changed"));
         } catch (e) {
           status(e.message, true);
         }
@@ -266,11 +262,13 @@
     if (!fields.length) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent =
-        "Nessun valore in questa sezione. Prova Avanzate per i campi dei plugin o i salvataggi JSON.";
+      empty.textContent = t("empty_section");
       $("fields").append(empty);
     }
-    $("count").textContent = fields.length + " valori";
+    $("count").textContent = t(
+      fields.length === 1 ? "values_count_one" : "values_count",
+      fields.length,
+    );
     $("page").textContent = page + 1 + " / " + (max + 1);
     $("previous").disabled = page === 0;
     $("next").disabled = page >= max;
@@ -282,16 +280,12 @@
       const encoded = codec.encode(data, format);
       const check = codec.decode(encoded, current);
       if (JSON.stringify(check.data) !== JSON.stringify(data))
-        throw new Error("Verifica del salvataggio fallita");
+        throw new Error(t("save_verification"));
       native("write", current, encoded);
       original = JSON.stringify(data);
       dirty = false;
       render();
-      status(
-        "Salvato · " +
-          current +
-          "\nIl file precedente è disponibile in Ripristina backup.",
-      );
+      status(t("saved_file", current));
     } catch (e) {
       status(e.message, true);
     }
@@ -362,34 +356,30 @@
   $("export").onclick = () => NativeEditor.exportFile($("slots").value);
   $("restore").onclick = () => {
     if (dirty) {
-      status(
-        "Salva le modifiche o riapri il file prima di ripristinare il backup.",
-        true,
-      );
+      status(t("backup_dirty"), true);
       return;
     }
     try {
       native("restore", $("slots").value);
       open(true);
-      status(
-        "Backup ripristinato. La versione sostituita è conservata come nuovo backup.",
-      );
+      status(t("backup_restored"));
     } catch (e) {
       status(e.message, true);
     }
   };
   $("back").onclick = () => NativeEditor.close(dirty);
   [
-    "Party",
-    "Oggetti",
-    "Armi",
-    "Armature",
-    "Switch",
-    "Variabili",
-    "Avanzate",
+    "party",
+    "items",
+    "weapons",
+    "armors",
+    "switches",
+    "variables",
+    "advanced",
   ].forEach((name) => {
     const b = document.createElement("button");
-    b.textContent = name;
+    b.dataset.tab = name;
+    b.textContent = t(name);
     b.onclick = () => {
       tab = name;
       page = 0;

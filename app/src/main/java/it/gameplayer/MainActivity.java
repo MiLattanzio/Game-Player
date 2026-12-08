@@ -17,6 +17,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class MainActivity extends ControllerActivity {
   private static final int PICK_FOLDER = 20;
   private static final String[] CATEGORIES = {"Tutti", "Preferiti", "Recenti"};
+  private static final int[] CATEGORY_LABELS = {R.string.all, R.string.favorites, R.string.recent};
+
+  private String categoryLabel(String category) {
+    return getString(CATEGORY_LABELS[Arrays.asList(CATEGORIES).indexOf(category)]);
+  }
+
   private Library library;
   private GridView grid;
   private GameGridAdapter adapter;
@@ -112,7 +118,11 @@ public final class MainActivity extends ControllerActivity {
     header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
     LinearLayout filters = Ui.row(this);
     for (String label : CATEGORIES) {
-      Button tab = smallButton(label, "Filtro " + label, () -> chooseCategory(label));
+      Button tab =
+          smallButton(
+              categoryLabel(label),
+              getString(R.string.filter_label, categoryLabel(label)),
+              () -> chooseCategory(label));
       tabs.add(tab);
       LinearLayout.LayoutParams params =
           new LinearLayout.LayoutParams(
@@ -123,11 +133,14 @@ public final class MainActivity extends ControllerActivity {
       filters.addView(tab, params);
     }
     if (landscape) header.addView(filters);
-    Button search = smallButton("⌕", "Cerca giochi · X", this::search);
+    Button search = smallButton("⌕", getString(R.string.search_games), this::search);
     search.setTextSize(27);
     addTool(header, search, 48);
-    addTool(header, smallButton("Ordina", "Ordina giochi · Y", this::sort), 76);
-    Button more = smallButton("⋮", "Menu libreria · Start", this::menu);
+    addTool(
+        header,
+        smallButton(getString(R.string.sort), getString(R.string.sort_games), this::sort),
+        76);
+    Button more = smallButton("⋮", getString(R.string.library_menu), this::menu);
     more.setTextSize(25);
     addTool(header, more, 48);
     root.addView(header, new LinearLayout.LayoutParams(-1, Ui.dp(this, 52)));
@@ -249,8 +262,8 @@ public final class MainActivity extends ControllerActivity {
           Ui.text(
               this,
               library.games.isEmpty()
-                  ? "La prossima avventura inizia qui."
-                  : "Nessun gioco trovato",
+                  ? getString(R.string.empty_library_title)
+                  : getString(R.string.no_games),
               22,
               Ui.TEXT));
       Ui.add(
@@ -258,15 +271,17 @@ public final class MainActivity extends ControllerActivity {
           Ui.text(
               this,
               library.games.isEmpty()
-                  ? "Aggiungi una cartella dalla memoria interna o dalla SD."
-                  : "Prova un altro filtro o modifica la ricerca.",
+                  ? getString(R.string.empty_library_body)
+                  : getString(R.string.empty_filter),
               14,
               Ui.MUTED));
       Ui.add(
           empty,
           Ui.button(
               this,
-              library.games.isEmpty() ? "+ Aggiungi cartella" : "Mostra tutti",
+              library.games.isEmpty()
+                  ? getString(R.string.add_folder)
+                  : getString(R.string.show_all),
               () -> {
                 if (library.games.isEmpty()) pick();
                 else {
@@ -285,12 +300,13 @@ public final class MainActivity extends ControllerActivity {
 
   private void updateStatus() {
     status.setText(
-        adapter.getCount()
-            + " giochi · "
-            + order.shortLabel
+        getResources()
+                .getQuantityString(R.plurals.games_count, adapter.getCount(), adapter.getCount())
+            + " · "
+            + getString(order.shortLabel)
             + (filter.isEmpty() ? "" : " · “" + filter + "”")
-            + (readingDates ? " · Lettura date…" : ""));
-    status.setContentDescription(status.getText() + " · " + order.label);
+            + (readingDates ? getString(R.string.reading_dates) : ""));
+    status.setContentDescription(status.getText() + " · " + getString(order.label));
   }
 
   private void highlight() {
@@ -303,9 +319,8 @@ public final class MainActivity extends ControllerActivity {
     if (footer != null)
       footer.setText(
           connected()
-              ? "A Apri   ·   B Indietro   ·   X Cerca   ·   Y Ordina   ·   LB/RB Filtri   ·  "
-                  + " Start Menu"
-              : "Tocca un gioco per aprirlo · ⋮ per aggiungere cartelle e aprire le impostazioni");
+              ? getString(R.string.library_controller_hint)
+              : getString(R.string.library_touch_hint));
   }
 
   private void selectGame(int position, boolean focus) {
@@ -333,14 +348,14 @@ public final class MainActivity extends ControllerActivity {
     input.setSingleLine();
     input.setText(filter);
     input.setSelectAllOnFocus(true);
-    input.setHint("Titolo del gioco");
+    input.setHint(getString(R.string.game_title));
     input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
     AlertDialog dialog =
         new PadDialog.Builder(this)
-            .setTitle("Cerca nella libreria")
+            .setTitle(getString(R.string.search_library))
             .setView(input)
             .setPositiveButton(
-                "Cerca",
+                getString(R.string.search),
                 (d, w) -> {
                   filter = input.getText().toString().trim();
                   selectedId = "";
@@ -348,14 +363,14 @@ public final class MainActivity extends ControllerActivity {
                   focusGames();
                 })
             .setNeutralButton(
-                "Cancella filtro",
+                getString(R.string.clear_filter),
                 (d, w) -> {
                   filter = "";
                   selectedId = "";
                   renderCards();
                   focusGames();
                 })
-            .setNegativeButton("Annulla", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .create();
     input.setOnEditorActionListener((view, action, event) -> {
       if (action == EditorInfo.IME_ACTION_SEARCH) {
@@ -369,9 +384,11 @@ public final class MainActivity extends ControllerActivity {
 
   private void sort() {
     String[] labels =
-        Arrays.stream(LibraryOrder.values()).map(value -> value.label).toArray(String[]::new);
+        Arrays.stream(LibraryOrder.values())
+            .map(value -> getString(value.label))
+            .toArray(String[]::new);
     new PadDialog.Builder(this)
-        .setTitle("Ordina la libreria")
+        .setTitle(getString(R.string.sort_library))
         .setSingleChoiceItems(
             labels,
             order.ordinal(),
@@ -384,16 +401,18 @@ public final class MainActivity extends ControllerActivity {
               dialog.dismiss();
               refreshSaveDates(true);
             })
-        .setNegativeButton("Annulla", null)
+        .setNegativeButton(getString(R.string.cancel), null)
         .show();
   }
 
   private void menu() {
     new PadDialog.Builder(this)
-        .setTitle("Libreria")
+        .setTitle(getString(R.string.library))
         .setItems(
             new String[] {
-              "+ Aggiungi cartella", "Scansiona cartelle collegate", "Impostazioni e controller"
+              getString(R.string.add_folder),
+              getString(R.string.rescan),
+              getString(R.string.settings_controller)
             },
             (dialog, index) -> {
               if (index == 0) pick();
@@ -402,7 +421,7 @@ public final class MainActivity extends ControllerActivity {
                 else scan();
               } else startActivity(new Intent(this, SettingsActivity.class));
             })
-        .setNegativeButton("Chiudi", null)
+        .setNegativeButton(getString(R.string.close), null)
         .show();
   }
 
@@ -445,7 +464,8 @@ public final class MainActivity extends ControllerActivity {
           selectedId = "";
         renderCards();
         if (errors > 0)
-          Ui.toast(this, errors + " cartelle non leggibili: usate le date disponibili nell’app.");
+          Ui.toast(
+              this, getResources().getQuantityString(R.plurals.unreadable_dates, errors, errors));
       });
     });
   }
@@ -570,10 +590,11 @@ public final class MainActivity extends ControllerActivity {
     scanning = true;
     cancel.set(false);
     progress = new ProgressDialog(this);
-    progress.setTitle("Ricerca giochi");
-    progress.setMessage("Lettura cartelle…");
+    progress.setTitle(getString(R.string.scanning));
+    progress.setMessage(getString(R.string.reading_folders));
     progress.setCancelable(false);
-    progress.setButton(DialogInterface.BUTTON_NEGATIVE, "Interrompi", (d, w) -> cancel.set(true));
+    progress.setButton(
+        DialogInterface.BUTTON_NEGATIVE, getString(R.string.stop), (d, w) -> cancel.set(true));
     progress.setOnCancelListener(d -> cancel.set(true));
     PadDialog.attach(progress);
     progress.show();
@@ -582,7 +603,7 @@ public final class MainActivity extends ControllerActivity {
       long[] last = {0};
       GameScanner.Result result =
           GameScanner.scan(
-              getContentResolver(),
+              this,
               roots,
               cancel,
               (folders, games, path) -> {
@@ -591,7 +612,7 @@ public final class MainActivity extends ControllerActivity {
                 last[0] = now;
                 runOnUiThread(() -> {
                   if (progress != null && progress.isShowing())
-                    progress.setMessage(folders + " cartelle · " + games + " giochi\n" + path);
+                    progress.setMessage(getString(R.string.scan_progress, folders, games, path));
                 });
               });
       runOnUiThread(() -> {
@@ -613,19 +634,12 @@ public final class MainActivity extends ControllerActivity {
         render();
         refreshSaveDates();
         String message =
-            added
-                + " nuovi giochi · "
-                + (imported.size() - added)
-                + " già presenti\n"
-                + result.folders
-                + " cartelle esaminate";
-        if (result.cancelled)
-          message += "\nRicerca interrotta. I risultati trovati sono stati conservati.";
+            getString(R.string.scan_result, added, imported.size() - added, result.folders);
+        if (result.cancelled) message += getString(R.string.scan_cancelled);
         if (!result.errors.isEmpty())
-          message +=
-              "\n\nCartelle non importate: " + result.errors.size() + "\n" + result.errors.get(0);
+          message += getString(R.string.scan_errors, result.errors.size(), result.errors.get(0));
         new PadDialog.Builder(this)
-            .setTitle("Ricerca completata")
+            .setTitle(getString(R.string.scan_complete))
             .setMessage(message)
             .setPositiveButton("OK", null)
             .show();
@@ -635,12 +649,12 @@ public final class MainActivity extends ControllerActivity {
 
   private void details(Game g) {
     String[] items = {
-      "▶  Gioca",
-      "Salvataggi · importa, modifica, esporta",
-      g.favorite ? "Rimuovi dai preferiti" : "Aggiungi ai preferiti",
-      "Rinomina",
-      "Plugin del gioco",
-      "Rimuovi dalla libreria"
+      getString(R.string.play),
+      getString(R.string.manage_saves),
+      g.favorite ? getString(R.string.unfavorite) : getString(R.string.favorite),
+      getString(R.string.rename),
+      getString(R.string.game_plugins),
+      getString(R.string.remove_library)
     };
     new PadDialog.Builder(this)
         .setCustomTitle(Ui.gameHeading(this, g))
@@ -661,10 +675,10 @@ public final class MainActivity extends ControllerActivity {
                 EditText name = new EditText(this);
                 name.setText(g.title);
                 new PadDialog.Builder(this)
-                    .setTitle("Nome del gioco")
+                    .setTitle(getString(R.string.game_name))
                     .setView(name)
                     .setPositiveButton(
-                        "Salva",
+                        getString(R.string.save),
                         (x, y) -> {
                           if (!name.getText().toString().trim().isEmpty()) {
                             g.title = name.getText().toString().trim();
@@ -673,27 +687,25 @@ public final class MainActivity extends ControllerActivity {
                             renderCards();
                           }
                         })
-                    .setNegativeButton("Annulla", null)
+                    .setNegativeButton(getString(R.string.cancel), null)
                     .show();
               } else if (n == 4)
                 startActivity(new Intent(this, PluginsActivity.class).putExtra("game", g.id));
               else
                 new PadDialog.Builder(this)
-                    .setTitle("Rimuovere dalla libreria?")
-                    .setMessage(
-                        "I file del gioco e i salvataggi saranno conservati. Una nuova scansione"
-                            + " potrà aggiungerlo di nuovo.")
+                    .setTitle(getString(R.string.remove_confirm))
+                    .setMessage(getString(R.string.remove_body))
                     .setPositiveButton(
-                        "Rimuovi",
+                        getString(R.string.remove),
                         (x, y) -> {
                           library.games.remove(g);
                           persist();
                           renderCards();
                         })
-                    .setNegativeButton("Annulla", null)
+                    .setNegativeButton(getString(R.string.cancel), null)
                     .show();
             })
-        .setNegativeButton("Chiudi", null)
+        .setNegativeButton(getString(R.string.close), null)
         .show();
   }
 

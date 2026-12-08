@@ -1,7 +1,8 @@
 (function () {
   "use strict";
-  let host, shadow;
-  const style = `:host{all:initial}*{box-sizing:border-box}section{font:16px system-ui;color:#edf2f9;background:#11151c;position:fixed;inset:3%;z-index:2147483647;border:1px solid #53634a;border-radius:20px;overflow:auto;padding:20px}h2{font-size:24px;margin:0 0 8px}p{color:#9eacc0}button,input,select{font:inherit;color:#edf2f9;background:#252e3a;border:2px solid transparent;border-radius:10px;padding:12px;min-height:46px}button:focus,input:focus,select:focus{outline:3px solid #a9f078}button{cursor:pointer}header,nav,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}header h2{flex:1}label{flex:1;min-width:150px}input{width:140px}#rows{display:grid;gap:8px}.row{padding:10px;background:#1d232d;border-radius:12px;margin:0}.row button{color:#a9f078}#message{color:#a9f078}`;
+  const t = window.PlayerI18n.t;
+  let host, shadow, focusFrame;
+  const style = `:host{all:initial}*{box-sizing:border-box}section{font:16px system-ui;color:#edf2f9;background:#11151c;position:fixed;inset:3%;z-index:2147483647;border:1px solid #53634a;border-radius:20px;overflow:auto;overscroll-behavior:contain;scroll-padding:12px;padding:20px}h2{font-size:24px;margin:0 0 8px}p{color:#9eacc0}button,input,select{font:inherit;color:#edf2f9;background:#252e3a;border:2px solid transparent;border-radius:10px;padding:12px;min-height:46px}button:focus,input:focus,select:focus{outline:3px solid #a9f078}button{cursor:pointer}header,nav,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}header h2{flex:1}label{flex:1;min-width:150px;overflow-wrap:anywhere}input{width:140px;max-width:100%}#rows{display:grid;gap:8px}.row{padding:10px;background:#1d232d;border-radius:12px;margin:0}.row button{color:#a9f078}#message{color:#a9f078}@media(max-height:360px){section{padding:10px;border-radius:12px}h2{font-size:20px}p{margin:8px 0}header,nav{gap:6px;margin-bottom:8px}button,input,select{padding:8px;min-height:40px}}`;
   function node(tag, text) {
     const e = document.createElement(tag);
     if (text !== undefined) e.textContent = text;
@@ -9,12 +10,32 @@
   }
   function close() {
     const wasOpen = !!host;
+    window.removeEventListener("resize", revealFocus);
+    window.visualViewport?.removeEventListener("resize", revealFocus);
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
+    focusFrame = undefined;
+    shadow?.activeElement?.blur();
     if (host) host.remove();
     host = null;
     shadow = null;
     GamePlayer.panel = false;
     GamePlayer.pause(false);
     if (wasOpen && window.NativePlayer) NativePlayer.panelClosed();
+  }
+  function revealFocus() {
+    if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
+    focusFrame = requestAnimationFrame(() => {
+      focusFrame = undefined;
+      const active = shadow?.activeElement;
+      if (!active) return;
+      const section = shadow.querySelector("section");
+      const row = active.closest(".row");
+      const target =
+        row && row.getBoundingClientRect().height <= section.clientHeight - 24
+          ? row
+          : active;
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
   }
   function navigate(code) {
     if (!shadow) return;
@@ -44,8 +65,8 @@
       step = code === 38 || code === 37 ? -1 : 1;
     if (elements.length) {
       const next = elements[(i + step + elements.length) % elements.length];
-      next.focus();
-      next.scrollIntoView({ block: "nearest" });
+      next.focus({ preventScroll: true });
+      revealFocus();
     }
   }
   function openCheats() {
@@ -59,29 +80,23 @@
     const css = node("style", style);
     shadow.appendChild(css);
     const section = node("section");
+    section.lang = window.PlayerI18n.language;
     shadow.appendChild(section);
+    shadow.addEventListener("focusin", revealFocus);
+    window.addEventListener("resize", revealFocus);
+    window.visualViewport?.addEventListener("resize", revealFocus);
     const header = node("header");
-    header.appendChild(node("h2", "Cheat editor"));
-    const done = node("button", "Torna al gioco");
+    header.appendChild(node("h2", t("cheat_title")));
+    const done = node("button", t("back_game"));
     done.onclick = close;
     header.appendChild(done);
     section.appendChild(header);
-    section.appendChild(
-      node(
-        "p",
-        "Gioco in pausa · Le modifiche agiscono sulla partita in corso. Salva dal gioco per conservarle.",
-      ),
-    );
+    section.appendChild(node("p", t("cheat_hint")));
     const message = node("p", "");
     message.id = "message";
     section.appendChild(message);
     if (!window.$gameParty || !window.$dataSystem) {
-      section.appendChild(
-        node(
-          "p",
-          "Il cheat editor richiede una partita RPG Maker MV/MZ già avviata.",
-        ),
-      );
+      section.appendChild(node("p", t("cheat_requires_game")));
       done.focus();
       return;
     }
@@ -89,9 +104,10 @@
       rows = node("div");
     rows.id = "rows";
     const search = node("input");
-    search.placeholder = "Cerca nome o ID";
+    search.placeholder = t("cheat_search");
+    search.setAttribute("aria-label", t("cheat_search"));
     search.style.width = "100%";
-    let category = "Party";
+    let category = "party";
     function number(label, value, apply, min = 0, max = 999999999) {
       const row = node("div");
       row.className = "row";
@@ -104,14 +120,14 @@
       input.value = String(value);
       input.setAttribute("aria-label", label);
       row.appendChild(input);
-      const button = node("button", "Applica");
+      const button = node("button", t("apply"));
       button.onclick = () => {
         try {
           const n = Number(input.value);
           if (!Number.isSafeInteger(n) || n < min || n > max)
-            throw new Error("Valore fuori intervallo");
+            throw new Error(t("out_of_range"));
           apply(n);
-          message.textContent = "Modifica applicata: " + label;
+          message.textContent = t("applied", label);
         } catch (e) {
           message.textContent = e.message;
         }
@@ -125,10 +141,10 @@
       let count = 0;
       const matches = (name) =>
         String(name).toLowerCase().includes(query) && count++ < 200;
-      if (category === "Party") {
-        if (matches("Oro"))
+      if (category === "party") {
+        if (matches(t("gold")))
           number(
-            "Oro",
+            t("gold"),
             $gameParty.gold(),
             (n) => $gameParty.gainGold(n - $gameParty.gold()),
             0,
@@ -137,7 +153,7 @@
         $gameParty.members().forEach((a) => {
           if (!matches(a.name())) return;
           number(
-            a.name() + " · Livello",
+            a.name() + " · " + t("level"),
             a.level,
             (n) => a.changeLevel(n, false),
             1,
@@ -147,18 +163,18 @@
           number(a.name() + " · MP", a.mp, (n) => a.setMp(n), 0, a.mmp);
           number(a.name() + " · TP", a.tp, (n) => a.setTp(n), 0, a.maxTp());
         });
-        const heal = node("button", "Ripristina tutto il party");
+        const heal = node("button", t("heal_party"));
         heal.onclick = () => {
           $gameParty.members().forEach((a) => a.recoverAll());
           render();
-          message.textContent = "Party ripristinato";
+          message.textContent = t("party_healed");
         };
         rows.appendChild(heal);
-      } else if (["Oggetti", "Armi", "Armature"].includes(category)) {
+      } else if (["items", "weapons", "armors"].includes(category)) {
         const db =
-          category === "Oggetti"
+          category === "items"
             ? $dataItems
-            : category === "Armi"
+            : category === "weapons"
               ? $dataWeapons
               : $dataArmors;
         db.forEach((item) => {
@@ -172,7 +188,7 @@
               $gameParty.maxItems(item),
             );
         });
-      } else if (category === "Switch") {
+      } else if (category === "switches") {
         $dataSystem.switches.forEach((name, id) => {
           if (!id || !matches(id + " " + name)) return;
           const b = node(
@@ -207,11 +223,11 @@
             row.appendChild(node("label", "#" + id + " " + name));
             const input = node("input");
             input.value = JSON.stringify(value);
-            const b = node("button", "Applica JSON");
+            const b = node("button", t("apply_json"));
             b.onclick = () => {
               try {
                 $gameVariables.setValue(id, JSON.parse(input.value));
-                message.textContent = "Variabile aggiornata";
+                message.textContent = t("variable_updated");
               } catch (e) {
                 message.textContent = e.message;
               }
@@ -221,14 +237,11 @@
           }
         });
       }
-      if (count > 200)
-        rows.appendChild(
-          node("p", "Mostrati 200 risultati. Restringi la ricerca."),
-        );
+      if (count > 200) rows.appendChild(node("p", t("limit_results")));
     }
-    ["Party", "Oggetti", "Armi", "Armature", "Switch", "Variabili"].forEach(
+    ["party", "items", "weapons", "armors", "switches", "variables"].forEach(
       (name) => {
-        const b = node("button", name);
+        const b = node("button", t(name));
         b.onclick = () => {
           category = name;
           render();

@@ -19,7 +19,7 @@ final class SaveStore {
 
   private File file(String key) throws IOException {
     if (key == null || !key.matches("[A-Za-z0-9_-]{1,100}\\.(rpgsave|rmmzsave|json)(\\.bak)?"))
-      throw new IOException("Nome salvataggio non valido");
+      throw new UserError("error_save_name");
     return new File(directory, key);
   }
 
@@ -33,8 +33,7 @@ final class SaveStore {
   }
 
   synchronized void write(String key, String text) throws IOException {
-    if (text == null || text.length() > Io.MAX_TEXT)
-      throw new IOException("Salvataggio troppo grande");
+    if (text == null || text.length() > Io.MAX_TEXT) throw new UserError("error_save_large");
     File target = file(key);
     if (target.exists() && !key.endsWith(".bak")) Io.atomic(file(key + ".bak"), read(key));
     Io.atomic(target, text);
@@ -72,7 +71,7 @@ final class SaveStore {
 
   synchronized void restore(String key) throws IOException {
     String backup = read(key + ".bak");
-    if (backup == null) throw new IOException("Nessun backup disponibile");
+    if (backup == null) throw new UserError("error_no_backup");
     write(key, backup);
   }
 

@@ -1,21 +1,20 @@
 package it.gameplayer;
 
 import java.text.Collator;
-import java.text.SimpleDateFormat;
 import java.util.*;
 
 enum LibraryOrder {
-  TITLE_ASC("Titolo · A–Z", "A–Z"),
-  TITLE_DESC("Titolo · Z–A", "Z–A"),
-  ADDED_NEWEST("Aggiunta · più recenti", "Aggiunti ↓"),
-  ADDED_OLDEST("Aggiunta · meno recenti", "Aggiunti ↑"),
-  PLAYED_NEWEST("Ultimo avvio · più recenti", "Giocati ↓"),
-  SAVED_NEWEST("Ultimo salvataggio · più recenti", "Salvati ↓"),
-  SAVED_OLDEST("Ultimo salvataggio · meno recenti", "Salvati ↑"),
-  ENGINE("Motore · A–Z", "Engine");
-  final String label, shortLabel;
+  TITLE_ASC(R.string.sort_title_asc, R.string.sort_short_title_asc),
+  TITLE_DESC(R.string.sort_title_desc, R.string.sort_short_title_desc),
+  ADDED_NEWEST(R.string.sort_added_newest, R.string.sort_short_added_newest),
+  ADDED_OLDEST(R.string.sort_added_oldest, R.string.sort_short_added_oldest),
+  PLAYED_NEWEST(R.string.sort_played_newest, R.string.sort_short_played_newest),
+  SAVED_NEWEST(R.string.sort_saved_newest, R.string.sort_short_saved_newest),
+  SAVED_OLDEST(R.string.sort_saved_oldest, R.string.sort_short_saved_oldest),
+  ENGINE(R.string.sort_engine, R.string.sort_short_engine);
+  final int label, shortLabel;
 
-  LibraryOrder(String label, String shortLabel) {
+  LibraryOrder(int label, int shortLabel) {
     this.label = label;
     this.shortLabel = shortLabel;
   }
@@ -33,7 +32,7 @@ enum LibraryOrder {
   }
 
   Comparator<Game> comparator() {
-    Collator collator = Collator.getInstance(Locale.ITALIAN);
+    Collator collator = Collator.getInstance(Locale.getDefault());
     collator.setStrength(Collator.PRIMARY);
     return (a, b) -> {
       int result;
@@ -72,7 +71,7 @@ enum LibraryOrder {
     return descending ? Long.compare(b, a) : Long.compare(a, b);
   }
 
-  String detail(Game game) {
+  String detail(android.content.Context context, Game game) {
     long time;
     switch (this) {
       case ADDED_NEWEST:
@@ -91,8 +90,14 @@ enum LibraryOrder {
     }
     if (time <= 0)
       return this == PLAYED_NEWEST
-          ? "Mai avviato"
-          : usesSaveDate() ? "Nessun salvataggio rilevato" : "Data non disponibile";
-    return new SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.ITALIAN).format(new Date(time));
+          ? context.getString(R.string.never_played)
+          : usesSaveDate()
+              ? context.getString(R.string.no_save_date)
+              : context.getString(R.string.no_date);
+    return java.text.DateFormat.getDateTimeInstance(
+            java.text.DateFormat.MEDIUM,
+            java.text.DateFormat.SHORT,
+            context.getResources().getConfiguration().getLocales().get(0))
+        .format(new Date(time));
   }
 }

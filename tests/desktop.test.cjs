@@ -36,6 +36,7 @@ function desktop(options = {}) {
     },
   };
   const c = {
+    PlayerI18n: require("../app/src/main/assets/i18n.js").create("en"),
     TextEncoder,
     TextDecoder,
     Uint8Array,

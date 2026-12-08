@@ -64,7 +64,7 @@ final class DocumentTree {
             null,
             null,
             null)) {
-      if (cursor == null) throw new IOException("Cartella non disponibile");
+      if (cursor == null) throw new UserError("error_folder");
       while (cursor.moveToNext())
         list.add(
             new Entry(
@@ -74,7 +74,7 @@ final class DocumentTree {
                 cursor.getLong(3),
                 cursor.getLong(4)));
     } catch (SecurityException | IllegalArgumentException e) {
-      throw new IOException("Accesso alla cartella scaduto: selezionala di nuovo", e);
+      throw new UserError("error_folder_permission", e);
     }
     cache.put(id, list);
     return list;

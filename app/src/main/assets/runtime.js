@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  const t = window.PlayerI18n.t;
   const held = new Map();
   const keyNames = {
     13: ["Enter", "Enter"],
@@ -47,7 +48,7 @@
   }
   function call(method, ...args) {
     const result = JSON.parse(window.NativeSaves[method](...args));
-    if (!result.ok) throw new Error(result.error || "Errore salvataggio");
+    if (!result.ok) throw new Error(result.error || t("save_error"));
     return result.value;
   }
   function mvName(id) {
@@ -84,7 +85,7 @@
       typeof name !== "string" ||
       !/^[A-Za-z0-9_-]{1,100}\.(rpgsave|rmmzsave|json)$/.test(name)
     )
-      throw new Error("Nome salvataggio del plugin non valido");
+      throw new Error(t("plugin_save_name"));
     return name;
   }
   let commonStorageInstalled = false;
@@ -613,7 +614,7 @@
       storage.loadZip = (name) =>
         Promise.resolve().then(() => {
           const zip = call("read", name + ".rmmzsave");
-          if (zip == null) throw new Error("Salvataggio non trovato");
+          if (zip == null) throw new Error(t("save_missing"));
           return zip;
         });
       storage.exists = (name) => NativeSaves.exists(name + ".rmmzsave");

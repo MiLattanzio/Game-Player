@@ -1,6 +1,8 @@
 # GamePlayer
 
-Player Android per RPG Maker MV, RPG Maker MZ e giochi HTML5 locali. Android 12 o successivo, WebView di sistema, interfaccia italiana e funzionamento offline.
+Player Android per RPG Maker MV, RPG Maker MZ e giochi HTML5 locali. Android 12 o successivo, WebView di sistema, interfaccia italiana e inglese e funzionamento offline.
+
+L'interfaccia segue la lingua di Android e usa l'inglese per le lingue non supportate. Da Android 13 puoi scegliere italiano o inglese per la sola app in **Impostazioni Android → App → GamePlayer → Lingua**. La traduzione comprende libreria, ordinamento, controller, plugin, cheat e salvataggi; i testi e i nomi forniti dai giochi restano originali.
 
 ## Utilizzo
 

@@ -53,7 +53,10 @@ class GameWebClient extends WebViewClient {
       if (path.isEmpty()) path = game.entry;
       if (path.startsWith("__player/")) {
         String asset = path.substring(9);
-        if (!asset.equals("runtime.js")
+        if (asset.equals("locale.js"))
+          return response("application/javascript", 200, "OK", Ui.webLocale(context));
+        if (!asset.equals("i18n.js")
+            && !asset.equals("runtime.js")
             && !asset.equals("tools.js")
             && !(desktopCompatibility && asset.equals("desktop.js")))
           return response("text/plain", 404, "Not Found", new byte[0]);
@@ -73,7 +76,7 @@ class GameWebClient extends WebViewClient {
             "text/plain",
             404,
             "Not Found",
-            ("File non trovato: " + path).getBytes(StandardCharsets.UTF_8));
+            context.getString(R.string.missing_file_path, path).getBytes(StandardCharsets.UTF_8));
       if (desktopCompatibility
           && (path.equalsIgnoreCase("js/rpg_core.js") || path.equalsIgnoreCase("js/rmmz_core.js")))
         return response(
@@ -97,6 +100,8 @@ class GameWebClient extends WebViewClient {
                 + " 'unsafe-inline'; object-src 'none'; frame-src 'self' blob:;\">";
         String boot =
             security
+                + "<script src=\"/__player/locale.js\"></script><script"
+                + " src=\"/__player/i18n.js\"></script>"
                 + (desktopCompatibility ? "<script src=\"/__player/desktop.js\"></script>" : "")
                 + "<script src=\"/__player/runtime.js\"></script><script"
                 + " src=\"/__player/tools.js\"></script>";
@@ -187,7 +192,7 @@ class GameWebClient extends WebViewClient {
           "text/plain",
           404,
           "Not Found",
-          String.valueOf(e.getMessage()).getBytes(StandardCharsets.UTF_8));
+          String.valueOf(Ui.message(context, e)).getBytes(StandardCharsets.UTF_8));
     }
   }
 

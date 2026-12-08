@@ -72,7 +72,8 @@ final class GameFiles {
     return "HTML5";
   }
 
-  static void verifyStartup(DocumentTree tree, String folder, String entry, String html)
+  static void verifyStartup(
+      android.content.Context context, DocumentTree tree, String folder, String entry, String html)
       throws IOException {
     List<String> scripts = localScripts(html, entry);
     String engine = engine(scripts);
@@ -90,17 +91,16 @@ final class GameFiles {
               ? 0
               : name.equals("main.js") ? 1 : 2;
         }));
-    StringBuilder message =
-        new StringBuilder(
-            "Cartella RPG Maker " + engine + " incompleta.\n\nMancano file necessari all’avvio:\n");
+    StringBuilder message = new StringBuilder(context.getString(R.string.incomplete_game, engine));
     for (String path : missing.subList(0, Math.min(5, missing.size())))
       message.append("• ").append(path).append('\n');
     if (missing.size() > 5)
-      message.append("… e altri ").append(missing.size() - 5).append(" file.\n");
-    message.append(
-        "\n"
-            + "Seleziona la cartella completa del gioco, con index.html e tutte le sue risorse. Un"
-            + " backup parziale dei dati non è avviabile.");
+      message.append(
+          context
+              .getResources()
+              .getQuantityString(
+                  R.plurals.more_missing_files, missing.size() - 5, missing.size() - 5));
+    message.append(context.getString(R.string.complete_folder_hint));
     throw new IOException(message.toString());
   }
 }

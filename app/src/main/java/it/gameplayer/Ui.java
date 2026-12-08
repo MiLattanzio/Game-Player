@@ -106,16 +106,57 @@ final class Ui {
     return root;
   }
 
+  static String message(Context context, Exception error) {
+    if (error instanceof UserError) {
+      switch (((UserError) error).messageKey) {
+        case "error_create_folder":
+          return context.getString(R.string.error_create_folder);
+        case "error_file_large":
+          return context.getString(R.string.error_file_large);
+        case "error_file_unavailable":
+          return context.getString(R.string.error_file_unavailable);
+        case "error_folder":
+          return context.getString(R.string.error_folder);
+        case "error_folder_permission":
+          return context.getString(R.string.error_folder_permission);
+        case "error_no_backup":
+          return context.getString(R.string.error_no_backup);
+        case "error_path":
+          return context.getString(R.string.error_path);
+        case "error_plugin_incomplete":
+          return context.getString(R.string.error_plugin_incomplete);
+        case "error_plugin_list":
+          return context.getString(R.string.error_plugin_list);
+        case "error_plugin_unreadable":
+          return context.getString(R.string.error_plugin_unreadable);
+        case "error_save_large":
+          return context.getString(R.string.error_save_large);
+        case "error_save_name":
+          return context.getString(R.string.error_save_name);
+      }
+    }
+    return error.getMessage() == null
+        ? context.getString(R.string.operation_failed)
+        : error.getMessage();
+  }
+
   static void error(Activity a, Exception e) {
     new PadDialog.Builder(a)
-        .setTitle("Operazione non completata")
-        .setMessage(e.getMessage())
+        .setTitle(a.getString(R.string.operation_failed))
+        .setMessage(message(a, e))
         .setPositiveButton("OK", null)
         .show();
   }
 
   static void toast(Context c, String text) {
     Toast.makeText(c, text, Toast.LENGTH_LONG).show();
+  }
+
+  static byte[] webLocale(Context context) {
+    return ("window.PlayerLanguage="
+            + org.json.JSONObject.quote(context.getString(R.string.app_language))
+            + ";")
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
   }
 
   static String engine(Game game) {

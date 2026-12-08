@@ -35,6 +35,13 @@ public final class DeviceChecks extends Instrumentation {
   public void onStart() {
     try {
       Context context = getTargetContext();
+      if (options != null && "true".equals(options.getString("localizationOnly"))) {
+        testLocalization(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       Library library = new Library(context);
       check(!library.games.isEmpty(), "persistent library has games");
       testConcurrentDocuments(context);
@@ -165,8 +172,7 @@ public final class DeviceChecks extends Instrumentation {
         List<String> roots = new ArrayList<>(library.roots);
         roots.addAll(library.roots);
         GameScanner.Result result =
-            GameScanner.scan(
-                context.getContentResolver(), roots, new AtomicBoolean(), (f, g, p) -> {});
+            GameScanner.scan(context, roots, new AtomicBoolean(), (f, g, p) -> {});
         Set<String> ids = new HashSet<>();
         for (Game g : result.games) ids.add(g.id);
         check(ids.size() == result.games.size(), "all scan entries have unique identities");
@@ -405,7 +411,7 @@ public final class DeviceChecks extends Instrumentation {
             context.getContentResolver(),
             "content://it.gameplayer.tests.documents/tree/incomplete-root");
     try {
-      GameFiles.verifyStartup(tree, "broken", "index.html", html);
+      GameFiles.verifyStartup(context, tree, "broken", "index.html", html);
       throw new AssertionError("incomplete game accepted");
     } catch (IOException expected) {
       check(
@@ -413,13 +419,13 @@ public final class DeviceChecks extends Instrumentation {
               && expected.getMessage().contains("js/main.js"),
           "startup error identifies the missing engine files");
     }
-    GameFiles.verifyStartup(tree, "ready", "index.html", html);
+    GameFiles.verifyStartup(context, tree, "ready", "index.html", html);
     check(true, "present startup scripts pass validation");
-    GameFiles.verifyStartup(tree, "game", "index.html", tree.read("game", "index.html"));
+    GameFiles.verifyStartup(context, tree, "game", "index.html", tree.read("game", "index.html"));
     check(true, "generic self-contained HTML5 remains supported");
     GameScanner.Result scan =
         GameScanner.scan(
-            context.getContentResolver(),
+            context,
             Collections.singletonList(tree.tree.toString()),
             new AtomicBoolean(),
             (f, g, p) -> {});
@@ -427,7 +433,9 @@ public final class DeviceChecks extends Instrumentation {
         scan.games.size() == 1 && scan.games.get(0).title.equals("Controller Lab"),
         "scan skips incomplete backup and retains complete sibling game");
     check(
-        scan.errors.size() == 1 && scan.errors.get(0).contains("incompleta") && scan.folders == 3,
+        scan.errors.size() == 1
+            && scan.errors.get(0).contains("js/rpg_core.js")
+            && scan.folders == 3,
         "scan reports incomplete copy and stops at its index folder");
     for (String engine : new String[] {"MV", "MZ"}) {
       Game selected = null;
@@ -439,7 +447,11 @@ public final class DeviceChecks extends Instrumentation {
       if (selected == null) continue;
       DocumentTree real = new DocumentTree(context.getContentResolver(), selected.tree);
       GameFiles.verifyStartup(
-          real, selected.folder, selected.entry, real.read(selected.folder, selected.entry));
+          context,
+          real,
+          selected.folder,
+          selected.entry,
+          real.read(selected.folder, selected.entry));
       check(true, engine + " complete SD game passes startup validation");
     }
   }
@@ -1172,7 +1184,7 @@ public final class DeviceChecks extends Instrumentation {
     String root = "content://it.gameplayer.tests.documents/tree/root";
     GameScanner.Result scan =
         GameScanner.scan(
-            context.getContentResolver(),
+            context,
             Arrays.asList(root, root, "content://it.gameplayer.tests.documents/tree/game"),
             new AtomicBoolean(),
             (f, g, p) -> {});
@@ -1181,6 +1193,127 @@ public final class DeviceChecks extends Instrumentation {
     check(scan.folders == 4, "scan does not descend below a folder containing index.html");
     check(scan.games.get(0).title.equals("Controller Lab"), "scanner extracts the HTML game title");
     return scan.games.get(0);
+  }
+
+  private void testLocalization(Context context) throws Exception {
+    for (String language : new String[] {"en", "it", "fr"}) {
+      android.content.res.Configuration config =
+          new android.content.res.Configuration(context.getResources().getConfiguration());
+      config.setLocales(LocaleList.forLanguageTags(language));
+      Context localized = context.createConfigurationContext(config);
+      boolean italian = language.equals("it");
+      check(
+          localized.getString(R.string.back).equals(italian ? "Indietro" : "Back"),
+          language + " native resources resolve with English fallback");
+      check(
+          Ui.message(localized, new UserError("error_no_backup"))
+              .equals(italian ? "Nessun backup disponibile" : "No backup available"),
+          language + " storage errors use the presentation locale");
+      check(
+          new String(Ui.webLocale(localized), java.nio.charset.StandardCharsets.UTF_8)
+              .contains(italian ? "\"it\"" : "\"en\""),
+          language + " web bootstrap follows native resources");
+      check(
+          localized
+              .getResources()
+              .getQuantityString(R.plurals.games_count, 1, 1)
+              .equals(italian ? "1 gioco" : "1 game"),
+          language + " singular game count");
+      check(
+          localized
+              .getResources()
+              .getQuantityString(R.plurals.games_count, 2, 2)
+              .equals(italian ? "2 giochi" : "2 games"),
+          language + " plural game count");
+    }
+    String language = context.getString(R.string.app_language);
+    Map<String, ?> preferences =
+        new HashMap<>(context.getSharedPreferences("settings", 0).getAll());
+    Activity settings =
+        startActivitySync(
+            new Intent(context, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    try {
+      check(
+          settings
+              .getString(R.string.settings_title)
+              .equals(
+                  language.equals("it") ? "Controlli e preferenze" : "Controls and preferences"),
+          "settings activity uses the selected app language");
+      waitForIdleSync();
+      sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+      waitForIdleSync();
+      check(settings.getCurrentFocus() != null, "localized settings accept directional focus");
+      check(
+          preferences.equals(context.getSharedPreferences("settings", 0).getAll()),
+          "rendering translated settings preserves legacy preference values");
+    } finally {
+      runOnMainSync(settings::finish);
+    }
+    testDialogs();
+    File libraryFile = new File(context.getFilesDir(), "library.json");
+    String originalLibrary =
+        libraryFile.exists() ? Io.text(new FileInputStream(libraryFile)) : null;
+    Game fixture = testScannerFixture(context);
+    try {
+      testGeneric(fixture);
+      Library library = new Library(context);
+      library.merge(fixture);
+      library.save();
+      testEditor(fixture);
+      Activity player =
+          startActivitySync(
+              new Intent(context, PlayerActivity.class)
+                  .putExtra("game", fixture.id)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      try {
+        WebView web = web(player);
+        waitFor(web, "!!window.PlayerTools");
+        check(
+            evaluate(web, "PlayerI18n.language===" + JSONObject.quote(language)).equals("true"),
+            "game tools follow the selected app language");
+        evaluate(
+            web,
+            "window.$dataSystem={switches:[],variables:[]};"
+                + "window.$gameParty={gold:()=>12,maxGold:()=>999,members:()=>[],numItems:()=>0,maxItems:()=>99};window.$dataItems=[null,{id:1,name:'Fixture"
+                + " potion'}];window.$dataWeapons=[];window.$dataArmors=[];"
+                + "PlayerTools.openCheats();true");
+        String shadow = "[...document.querySelectorAll('div')].find(e=>e.shadowRoot)?.shadowRoot";
+        check(
+            evaluate(
+                    web,
+                    "("
+                        + shadow
+                        + ").querySelector('input[type=number]').getAttribute('aria-label')===PlayerI18n.t('gold')")
+                .equals("true"),
+            "cheat labels are localized without changing game values");
+        evaluate(web, "(" + shadow + ").querySelectorAll('nav button')[1].click();true");
+        check(
+            evaluate(
+                    web,
+                    "("
+                        + shadow
+                        + ").querySelector('#rows').textContent.includes('Fixture potion')")
+                .equals("true"),
+            "translated cheat categories preserve game item names");
+        check(
+            evaluate(
+                    web,
+                    "("
+                        + shadow
+                        + ").querySelector('button').focus();PlayerTools.navigate(40);"
+                        + "("
+                        + shadow
+                        + ").activeElement.textContent===PlayerI18n.t('party')")
+                .equals("true"),
+            "cheat controller navigation uses translated buttons");
+        evaluate(web, "PlayerTools.close();true");
+      } finally {
+        runOnMainSync(player::finish);
+      }
+    } finally {
+      if (originalLibrary == null) libraryFile.delete();
+      else Io.atomic(libraryFile, originalLibrary);
+    }
   }
 
   private void testGeneric(Game game) throws Exception {
@@ -1899,12 +2032,34 @@ public final class DeviceChecks extends Instrumentation {
     try {
       waitFor(web, "!!window.SaveEditor");
       check(
+          evaluate(web, "document.documentElement.lang===PlayerI18n.language").equals("true"),
+          "save editor declares its selected language");
+      check(
+          evaluate(web, "document.getElementById('back').textContent===PlayerI18n.t('back')")
+              .equals("true"),
+          "save editor translates static markup");
+      check(
           evaluate(web, "!SaveEditor.isDirty()").equals("true"),
           "empty editor has no unsaved changes");
       evaluate(
           web,
           "document.getElementById('slots').value='verification.json';document.getElementById('open').click();true");
       String gold = evaluate(web, "document.querySelector('#fields input')?.value");
+      check(
+          evaluate(
+                  web,
+                  "document.querySelector('#fields"
+                      + " label').textContent.startsWith(PlayerI18n.t('gold'))")
+              .equals("true"),
+          "save editor translates dynamic field labels");
+      check(
+          evaluate(
+                  web,
+                  "document.querySelector('[data-tab=advanced]').click();"
+                      + "document.querySelector('#tabs button.active').dataset.tab==='advanced'")
+              .equals("true"),
+          "translated tabs retain stable selected category IDs");
+      evaluate(web, "document.querySelector('[data-tab=party]').click();true");
       check(
           gold.equals("\"12\""),
           "save editor loads typed gold field: "

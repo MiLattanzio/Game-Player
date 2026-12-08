@@ -10,11 +10,13 @@ import org.json.*;
 /** Limited desktop file operations within the current game and its private saves. */
 final class DesktopBridge {
   private final DocumentTree tree;
+  private final Context context;
   private final Game game;
   private final SaveStore saves;
 
   DesktopBridge(Context context, Game game, SaveStore saves) {
     this.game = game;
+    this.context = context;
     this.saves = saves;
     tree = new DocumentTree(context.getContentResolver(), game.tree);
   }
@@ -30,39 +32,39 @@ final class DesktopBridge {
 
   private String relative(String path) throws IOException {
     if (path == null || (!path.equals("/game") && !path.startsWith("/game/")))
-      throw new Failure("EACCES", "Accesso consentito soltanto ai file del gioco corrente");
+      throw new Failure("EACCES", context.getString(R.string.desktop_access));
     String relative = path.equals("/game") ? "" : path.substring(6);
     try {
       if (relative.startsWith("/")) throw new IOException();
       return Io.safePath(relative);
     } catch (IOException e) {
-      throw new Failure("EACCES", "Percorso non consentito");
+      throw new Failure("EACCES", context.getString(R.string.desktop_path));
     }
   }
 
   private String saveKey(String path) throws IOException {
     if (!path.startsWith("save/")
         || !path.substring(5).matches("[A-Za-z0-9_-]{1,100}\\.(rpgsave|rmmzsave|json)(\\.bak)?"))
-      throw new Failure("EROFS", "Scrittura consentita soltanto nei salvataggi del player");
+      throw new Failure("EROFS", context.getString(R.string.desktop_write));
     return path.substring(5);
   }
 
   private DocumentTree.Entry entry(String path) throws IOException {
     DocumentTree.Entry entry = tree.resolve(game.folder, path);
-    if (entry == null) throw new Failure("ENOENT", "File del gioco non trovato");
+    if (entry == null) throw new Failure("ENOENT", context.getString(R.string.game_file_missing));
     return entry;
   }
 
   private byte[] read(String path) throws IOException {
     if (path.startsWith("save/")) {
       String value = saves.read(saveKey(path));
-      if (value == null) throw new Failure("ENOENT", "Salvataggio non trovato");
+      if (value == null) throw new Failure("ENOENT", context.getString(R.string.save_missing));
       return value.getBytes(StandardCharsets.UTF_8);
     }
     if (path.isEmpty() || path.equals("save"))
-      throw new Failure("EISDIR", "Il percorso indica una cartella");
+      throw new Failure("EISDIR", context.getString(R.string.path_directory));
     DocumentTree.Entry entry = entry(path);
-    if (entry.directory()) throw new Failure("EISDIR", "Il percorso indica una cartella");
+    if (entry.directory()) throw new Failure("EISDIR", context.getString(R.string.path_directory));
     return Io.read(tree.open(entry.id), Io.MAX_TEXT);
   }
 
@@ -71,7 +73,7 @@ final class DesktopBridge {
     long size = 0, modified = 0;
     if (path.startsWith("save/")) {
       String key = saveKey(path), value = saves.read(key);
-      if (value == null) throw new Failure("ENOENT", "Salvataggio non trovato");
+      if (value == null) throw new Failure("ENOENT", context.getString(R.string.save_missing));
       size = value.getBytes(StandardCharsets.UTF_8).length;
       modified = saves.modifiedTime(key);
     } else if (!directory) {
@@ -88,7 +90,8 @@ final class DesktopBridge {
     String id = game.folder;
     if (!path.isEmpty()) {
       DocumentTree.Entry entry = entry(path);
-      if (!entry.directory()) throw new Failure("ENOTDIR", "Il percorso non indica una cartella");
+      if (!entry.directory())
+        throw new Failure("ENOTDIR", context.getString(R.string.path_not_directory));
       id = entry.id;
     }
     java.util.Set<String> names = new java.util.TreeSet<>();
@@ -117,16 +120,18 @@ final class DesktopBridge {
           break;
         case "unlink":
           String key = saveKey(relative);
-          if (!saves.exists(key)) throw new Failure("ENOENT", "Salvataggio non trovato");
+          if (!saves.exists(key))
+            throw new Failure("ENOENT", context.getString(R.string.save_missing));
           saves.remove(key);
           break;
         case "mkdir":
           if (!relative.equals("save"))
-            throw new Failure("EROFS", "È disponibile soltanto la cartella dei salvataggi");
-          if (!"recursive".equals(data)) throw new Failure("EEXIST", "La cartella esiste già");
+            throw new Failure("EROFS", context.getString(R.string.save_folder_only));
+          if (!"recursive".equals(data))
+            throw new Failure("EEXIST", context.getString(R.string.folder_exists));
           break;
         default:
-          throw new Failure("ENOSYS", "Operazione desktop non supportata");
+          throw new Failure("ENOSYS", context.getString(R.string.desktop_operation));
       }
       return new JSONObject().put("ok", true).put("value", value).toString();
     } catch (Exception e) {
@@ -134,7 +139,7 @@ final class DesktopBridge {
       return "{\"ok\":false,\"code\":"
           + JSONObject.quote(code)
           + ",\"error\":"
-          + JSONObject.quote(e.getMessage())
+          + JSONObject.quote(Ui.message(context, e))
           + "}";
     }
   }

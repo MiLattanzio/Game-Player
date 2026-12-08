@@ -97,7 +97,7 @@ final class GameGridAdapter extends BaseAdapter {
     Game game = getItem(position);
     holder.title.setText(game.title);
     holder.engine.setText((game.favorite ? "★  " : "") + Ui.engine(game));
-    String detail = order.detail(game);
+    String detail = order.detail(activity, game);
     holder.date.setText(detail);
     holder.date.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
     recycled.setContentDescription(

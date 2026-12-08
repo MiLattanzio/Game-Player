@@ -45,8 +45,10 @@ final class GamePlugins {
 
   final List<Plugin> plugins = new ArrayList<>();
   private final File profile;
+  private final Context context;
 
   GamePlugins(Context context, Game game) {
+    this.context = context;
     profile = new File(context.getFilesDir(), "plugins/" + Io.hash(game.id) + ".json");
   }
 
@@ -58,12 +60,13 @@ final class GamePlugins {
       Iterator<String> keys = json.keys();
       while (keys.hasNext()) {
         String key = keys.next();
-        if (!(json.get(key) instanceof Boolean)) throw new JSONException("Stato plugin non valido");
+        if (!(json.get(key) instanceof Boolean))
+          throw new JSONException(context.getString(R.string.plugin_invalid_state));
         result.put(key, json.getBoolean(key));
       }
       return result;
     } catch (JSONException e) {
-      throw new IOException("Configurazione plugin non leggibile. I dati sono conservati.", e);
+      throw new IOException(context.getString(R.string.plugin_config_unreadable), e);
     }
   }
 
@@ -79,7 +82,8 @@ final class GamePlugins {
       JSONObject data = array.optJSONObject(i);
       if (data == null || data.optString("name").isEmpty()) continue;
       String name = data.optString("name");
-      if (!names.add(name)) throw new IOException("Nome plugin duplicato: " + name);
+      if (!names.add(name))
+        throw new IOException(context.getString(R.string.plugin_duplicate) + name);
       DocumentTree.Entry file =
           tree.resolve(game.folder, "js/plugins/" + Io.safePath(name) + ".js");
       Plugin plugin = new Plugin(data, file != null && !file.directory());
@@ -116,7 +120,7 @@ final class GamePlugins {
         JSONObject system = new JSONObject(tree.read(game.folder, "data/System.json"));
         if (system.optBoolean("hasEncryptedImages")) spine.requires.add("ImageSourceDecrypter");
       } catch (JSONException e) {
-        throw new IOException("Dati del gioco non leggibili: data/System.json", e);
+        throw new IOException(context.getString(R.string.system_unreadable), e);
       }
     }
   }
@@ -168,8 +172,7 @@ final class GamePlugins {
       }
     }
     Matcher assignment = Pattern.compile("(?<![\\w$])\\$plugins\\s*=\\s*\\[").matcher(clean);
-    if (!assignment.find())
-      throw new IOException("Elenco plugin non riconosciuto: atteso js/plugins.js di RPG Maker.");
+    if (!assignment.find()) throw new UserError("error_plugin_list");
     int start = assignment.end() - 1, depth = 0;
     for (int i = start; i < clean.length(); i++) {
       if (clean.charAt(i) == '[') depth++;
@@ -177,11 +180,11 @@ final class GamePlugins {
         try {
           return new JSONArray(script.substring(start, i + 1));
         } catch (JSONException e) {
-          throw new IOException("Elenco plugin non leggibile: " + e.getMessage(), e);
+          throw new UserError("error_plugin_unreadable", e);
         }
       }
     }
-    throw new IOException("Elenco plugin incompleto.");
+    throw new UserError("error_plugin_incomplete");
   }
 
   Plugin find(String name) {
@@ -210,8 +213,9 @@ final class GamePlugins {
       throws IOException {
     Plugin plugin = find(name);
     if (plugin == null || !plugin.present)
-      throw new IOException("Plugin richiesto non disponibile: " + name);
-    if (!visiting.add(plugin.name)) throw new IOException("Dipendenza circolare: " + plugin.name);
+      throw new IOException(context.getString(R.string.plugin_unavailable) + name);
+    if (!visiting.add(plugin.name))
+      throw new IOException(context.getString(R.string.plugin_cycle) + plugin.name);
     for (String required : plugin.requires) enable(required, states, visiting);
     visiting.remove(plugin.name);
     states.put(plugin.name, true);
@@ -228,11 +232,12 @@ final class GamePlugins {
     List<String> result = new ArrayList<>();
     for (Plugin plugin : plugins)
       if (enabled(plugin, states)) {
-        if (!plugin.present) result.add(plugin.name + ": file assente");
+        if (!plugin.present)
+          result.add(context.getString(R.string.plugin_missing_issue, plugin.name));
         for (String name : plugin.requires) {
           Plugin required = find(name);
           if (required == null || !required.present || !enabled(required, states))
-            result.add(plugin.name + " richiede " + name);
+            result.add(context.getString(R.string.plugin_requires_issue, plugin.name, name));
         }
       }
     return result;
@@ -250,7 +255,7 @@ final class GamePlugins {
       throws IOException {
     if (result.contains(plugin.name)) return;
     if (!visiting.add(plugin.name))
-      throw new IOException("Ordine dei plugin circolare: " + plugin.name);
+      throw new IOException(context.getString(R.string.plugin_order_cycle) + plugin.name);
     List<String> before = new ArrayList<>(plugin.requires);
     before.addAll(plugin.after);
     for (Plugin other : plugins)

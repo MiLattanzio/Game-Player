@@ -1,5 +1,11 @@
 # Verifiche tecniche
 
+## Inizializzazione delle finestre dei nomi
+
+La versione 0.1.23 corregge l'inizializzazione del colore in `MPP_MessageEX` per MV. I test sintetici riproducono il campionamento della palette prima dell'assegnazione del colore, verificano i colori successivi, gli argomenti e il valore restituito dal costruttore, gli override tardivi e l'installazione ripetuta. Plugin disattivati, altri motori ed errori indipendenti restano invariati. I test JavaScript sono 73, oltre ai controlli Java su archivi e salvataggi.
+
+Sul dispositivo è stata verificata la ricostruzione delle finestre dopo l'errore e la ripresa della scena con un colore del nome personalizzato. I dati della sessione e le schermate diagnostiche sono temporanei e non fanno parte del repository.
+
 ## Localizzazione
 
 La versione 0.1.22 include 69 test JavaScript e i controlli Java su archivi e salvataggi. I controlli delle traduzioni verificano chiavi, parametri, quantità, lingua alternativa e conservazione letterale dei nomi forniti dai giochi. Compilazione locale e lint Android completati senza errori.

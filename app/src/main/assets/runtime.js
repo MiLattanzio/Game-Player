@@ -525,6 +525,28 @@
     resetTextColor._playerMessagePalette = true;
     prototype.resetTextColor = resetTextColor;
   }
+  function installMessageNamePalette() {
+    const prototype = window.MPP?.Window_MessageName?.prototype;
+    if (
+      window.Utils?.RPGMAKER_NAME !== "MV" ||
+      !prototype ||
+      typeof prototype.initialize !== "function" ||
+      prototype.initialize._playerNameColor ||
+      !Array.isArray(window.$plugins) ||
+      !$plugins.some(
+        (plugin) => plugin.status && plugin.name === "MPP_MessageEX",
+      )
+    )
+      return;
+    const initialize = prototype.initialize;
+    const initializeNameWindow = function () {
+      // Base window construction samples the palette before this plugin sets its color.
+      if (this._colorIndex === undefined) this._colorIndex = 0;
+      return initialize.apply(this, arguments);
+    };
+    initializeNameWindow._playerNameColor = true;
+    prototype.initialize = initializeNameWindow;
+  }
   function installBattlePluginState() {
     if (window.Utils?.RPGMAKER_NAME !== "MV") return;
     if (
@@ -566,6 +588,7 @@
     installTextureUploads();
     installPictureSampling();
     installMessagePalette();
+    installMessageNamePalette();
     installBattlePluginState();
     if (window.Input && !Input._playerMapped) {
       Input._playerMapped = true;
@@ -576,6 +599,7 @@
       SceneManager.updateMain = function () {
         if (this._nextScene) {
           installMessagePalette();
+          installMessageNamePalette();
           installBattlePluginState();
         }
         if (!GamePlayer.paused) return update.apply(this, arguments);

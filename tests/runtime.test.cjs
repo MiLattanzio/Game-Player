@@ -1343,6 +1343,94 @@ test("late message plugin overrides are repaired before the next scene creates i
   assert.equal(Object.hasOwn(window, "textColor"), false);
 });
 
+function namePaletteFixture(engine = "MV", enabled = true) {
+  const { c } = runtime(engine);
+  const samples = [];
+  class NameWindow {
+    constructor(...args) {
+      this.initialize(...args);
+    }
+    initialize(parent, result) {
+      this.parent = parent;
+      this.resetTextColor();
+      this._colorIndex = 0;
+      return result;
+    }
+    resetTextColor() {
+      if (!Number.isFinite(this._colorIndex))
+        throw new TypeError("Invalid pixel coordinate");
+      samples.push(this._colorIndex);
+    }
+  }
+  c.MPP = { Window_MessageName: NameWindow };
+  c.$plugins = [{ name: "MPP_MessageEX", status: enabled }];
+  return { c, NameWindow, samples };
+}
+
+test("message name windows have a palette color before base construction", () => {
+  const { c, NameWindow, samples } = namePaletteFixture();
+  assert.throws(() => new NameWindow(), /Invalid pixel coordinate/);
+  c.GamePlayer.install();
+  const parent = {};
+  const window = new NameWindow(parent);
+  assert.equal(window.parent, parent);
+  assert.deepEqual(samples, [0]);
+  window._colorIndex = 12;
+  window.resetTextColor();
+  assert.deepEqual(samples, [0, 12]);
+  assert.equal(window.initialize(parent, "result"), "result");
+  assert.deepEqual(samples, [0, 12, 12]);
+  const wrapped = NameWindow.prototype.initialize;
+  c.GamePlayer.install();
+  assert.equal(NameWindow.prototype.initialize, wrapped);
+});
+
+test("name palette initialization leaves other engines and disabled plugins unchanged", () => {
+  for (const [engine, enabled] of [
+    ["MV", false],
+    ["MZ", true],
+    ["HTML5", true],
+  ]) {
+    const { c, NameWindow } = namePaletteFixture(engine, enabled);
+    const original = NameWindow.prototype.initialize;
+    c.GamePlayer.install();
+    assert.equal(NameWindow.prototype.initialize, original);
+  }
+});
+
+test("name palette initialization preserves explicit invalid colors and errors", () => {
+  const { c, NameWindow, samples } = namePaletteFixture();
+  c.GamePlayer.install();
+  const window = new NameWindow();
+  for (const color of [NaN, Infinity, null]) {
+    window._colorIndex = color;
+    assert.throws(() => window.initialize(), /Invalid pixel coordinate/);
+    assert.equal(window._colorIndex, color);
+  }
+  assert.deepEqual(samples, [0]);
+  NameWindow.prototype.initialize = function () {
+    throw new Error("constructor failed");
+  };
+  c.GamePlayer.install();
+  assert.throws(() => new NameWindow(), /constructor failed/);
+});
+
+test("late name window overrides are repaired before scene construction", () => {
+  const { c, NameWindow, samples } = namePaletteFixture();
+  c.SceneManager = {
+    updateMain() {
+      return new NameWindow();
+    },
+  };
+  c.GamePlayer.install();
+  NameWindow.prototype.initialize = function () {
+    this.resetTextColor();
+  };
+  c.SceneManager._nextScene = {};
+  c.SceneManager.updateMain();
+  assert.deepEqual(samples, [0]);
+});
+
 function battlePluginFixture(
   engine = "MV",
   gauges = true,

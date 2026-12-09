@@ -2,35 +2,49 @@
   "use strict";
   const t = window.PlayerI18n.t;
   const held = new Map();
-  const keyNames = {
-    13: ["Enter", "Enter"],
-    27: ["Escape", "Escape"],
-    16: ["Shift", "ShiftLeft"],
-    88: ["x", "KeyX"],
-    81: ["q", "KeyQ"],
-    87: ["w", "KeyW"],
-    37: ["ArrowLeft", "ArrowLeft"],
-    38: ["ArrowUp", "ArrowUp"],
-    39: ["ArrowRight", "ArrowRight"],
-    40: ["ArrowDown", "ArrowDown"],
-  };
+  const keyNames = new Map(
+    window.PlayerKeyboard.map((key) => [key.keyCode, key]),
+  );
+  const locks = { CapsLock: false, NumLock: true, ScrollLock: false };
   function emit(code, down) {
-    const names = keyNames[code] || ["", ""];
+    const names = keyNames.get(code);
+    if (!names) return;
+    if (down && Object.hasOwn(locks, names.key))
+      locks[names.key] = !locks[names.key];
+    const pressed = new Set(held.values());
+    const shift = pressed.has(16);
+    let value = names.key;
+    if (code >= 65 && code <= 90)
+      value = shift !== locks.CapsLock ? names.shift : names.key;
+    else if (shift && names.shift) value = names.shift;
+    const modifiers = {
+      Shift: shift,
+      Control: pressed.has(17),
+      Alt: pressed.has(18),
+      Meta: pressed.has(91),
+      ...locks,
+    };
     const event = new KeyboardEvent(down ? "keydown" : "keyup", {
-      key: names[0],
-      code: names[1],
+      key: value,
+      code: names.code,
+      location: names.location || 0,
       bubbles: true,
       cancelable: true,
-      shiftKey: code === 16 && down,
+      shiftKey: modifiers.Shift,
+      ctrlKey: modifiers.Control,
+      altKey: modifiers.Alt,
+      metaKey: modifiers.Meta,
     });
     Object.defineProperty(event, "keyCode", { get: () => code });
     Object.defineProperty(event, "which", { get: () => code });
+    Object.defineProperty(event, "getModifierState", {
+      value: (name) => !!modifiers[name],
+    });
     (document.activeElement || document.body || document).dispatchEvent(event);
   }
   function key(source, code, down) {
-    if (!code) return;
     if (down) {
-      if (held.has(source)) return;
+      if (!keyNames.has(code) || held.has(source)) return;
       const already = Array.from(held.values()).includes(code);
       held.set(source, code);
       if (!already) emit(code, true);
@@ -41,9 +55,7 @@
     }
   }
   function release() {
-    const codes = new Set(held.values());
-    held.clear();
-    codes.forEach((code) => emit(code, false));
+    for (const [source, code] of held) key(source, code, false);
     if (window.Input) Input.clear();
   }
   function call(method, ...args) {

@@ -35,6 +35,13 @@ public final class DeviceChecks extends Instrumentation {
   public void onStart() {
     try {
       Context context = getTargetContext();
+      if (options != null && "true".equals(options.getString("controlsOnly"))) {
+        testControls(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       if (options != null && "true".equals(options.getString("localizationOnly"))) {
         testLocalization(context);
         Bundle result = new Bundle();
@@ -1193,6 +1200,221 @@ public final class DeviceChecks extends Instrumentation {
     check(scan.folders == 4, "scan does not descend below a folder containing index.html");
     check(scan.games.get(0).title.equals("Controller Lab"), "scanner extracts the HTML game title");
     return scan.games.get(0);
+  }
+
+  private void testControls(Context context) throws Exception {
+    Set<String> used = new HashSet<>();
+    Context isolated =
+        new ContextWrapper(context) {
+          @Override
+          public SharedPreferences getSharedPreferences(String name, int mode) {
+            used.add(name);
+            return context.getSharedPreferences("controls_check_" + name, mode);
+          }
+        };
+    try {
+      isolated
+          .getSharedPreferences("controls", 0)
+          .edit()
+          .clear()
+          .putString("key_96", "menu")
+          .commit();
+      InputMapping general = new InputMapping(isolated);
+      InputMapping first = new InputMapping(isolated, "fixture-one");
+      InputMapping second = new InputMapping(isolated, "fixture-two");
+      first.reset();
+      second.reset();
+      check(
+          first.action(96).equals("menu"),
+          "existing general mappings are inherited without migration");
+      first.set(96, "key:90");
+      check(
+          first.action(96).equals("key:90") && second.action(96).equals("menu"),
+          "per-game mapping does not affect another game");
+      check(
+          new InputMapping(isolated, "fixture-one").action(96).equals("key:90"),
+          "per-game controls persist across instances");
+      general.set(96, "key:65");
+      check(
+          first.action(96).equals("key:90") && second.action(96).equals("key:65"),
+          "only inherited buttons follow general profile updates");
+      first.set(97, "none");
+      first.inherit(96);
+      check(
+          first.action(96).equals("key:65")
+              && !first.overrides(96)
+              && first.action(97).equals("none"),
+          "individual inheritance preserves other overrides including disabled buttons");
+      general.deadzone(35);
+      general.rightStick("Pulsanti rimappabili");
+      first.deadzone(15);
+      first.rightStick("Puntatore");
+      check(
+          first.deadzone() == 15
+              && second.deadzone() == 35
+              && first.rightStick().equals("Puntatore")
+              && second.rightStick().equals("Pulsanti rimappabili"),
+          "stick mode and deadzone are isolated per game");
+      first.reset();
+      check(
+          !first.overrides(97)
+              && first.deadzone() == 35
+              && first.rightStick().equals(second.rightStick()),
+          "resetting game controls restores full inheritance");
+      first.set(96, "key:90");
+      general.reset();
+      check(
+          first.action(96).equals("key:90")
+              && second.action(96).equals("ok")
+              && second.deadzone() == 25,
+          "Xbox reset preserves per-game overrides");
+      List<KeyboardKeys.Key> keys = new KeyboardKeys(context).keys;
+      check(
+          keys.stream().allMatch(key -> InputMapping.webKey(key.action()) == key.code),
+          "all " + keys.size() + " keyboard targets resolve to web key codes");
+      check(
+          InputMapping.webKey("key:bad") == 0 && InputMapping.webKey("key:256") == 0,
+          "invalid stored keyboard targets are ignored");
+    } finally {
+      for (String name : used)
+        context.getSharedPreferences("controls_check_" + name, 0).edit().clear().commit();
+    }
+    Game fixture = testScannerFixture(context);
+    Library baseline = new Library(context);
+    baseline.games.removeIf(entry -> entry.id.equals(fixture.id));
+    baseline.save();
+    SharedPreferences settingsPreferences = context.getSharedPreferences("settings", 0);
+    String touchBefore = settingsPreferences.getString("touch", null);
+    File libraryFile = new File(context.getFilesDir(), "library.json");
+    String originalLibrary =
+        libraryFile.exists() ? Io.text(new FileInputStream(libraryFile)) : null;
+    Map<String, ?> generalBefore =
+        new HashMap<>(context.getSharedPreferences("controls", 0).getAll());
+    InputMapping profile = new InputMapping(context, fixture.id);
+    profile.reset();
+    Activity settings = null, player = null;
+    try {
+      Library library = new Library(context);
+      library.merge(fixture);
+      library.save();
+      settings =
+          startActivitySync(
+              new Intent(context, SettingsActivity.class)
+                  .putExtra("game", fixture.id)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      Activity screen = settings;
+      for (int orientation :
+          new int[] {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+          }) {
+        runOnMainSync(() -> screen.setRequestedOrientation(orientation));
+        SystemClock.sleep(500);
+        waitForIdleSync();
+        runOnMainSync(() ->
+            findControl(
+                    screen.getWindow().getDecorView(),
+                    screen.getString(R.string.mapping_names_0) + "  →")
+                .requestFocusFromTouch());
+        key(KeyEvent.KEYCODE_BUTTON_A);
+        check(
+            windowContains(screen.getString(R.string.keys_letters)),
+            "Xbox opens keyboard groups in orientation " + orientation);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_BUTTON_A);
+        check(windowContains("A") && windowContains("B"), "Xbox opens A-Z keyboard picker");
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_DPAD_DOWN);
+        key(KeyEvent.KEYCODE_BUTTON_A);
+        check(profile.action(96).equals("key:66"), "Xbox assigns B to physical A in game profile");
+        check(
+            screen.getCurrentFocus() != null
+                && ((android.widget.TextView) screen.getCurrentFocus())
+                    .getText()
+                    .toString()
+                    .contains("→  B"),
+            "mapping update preserves controller focus");
+        profile.inherit(96);
+      }
+      profile.set(96, "key:90");
+      runOnMainSync(settings::finish);
+      settings = null;
+      settingsPreferences.edit().putString("touch", "Sempre visibili").commit();
+      player =
+          startActivitySync(
+              new Intent(context, PlayerActivity.class)
+                  .putExtra("game", fixture.id)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      WebView web = web(player);
+      waitFor(web, "!!document.getElementById('last')");
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          evaluate(web, "document.getElementById('last').textContent==='z / 90'").equals("true"),
+          "HTML5 receives the per-game keyboard mapping from Xbox A");
+      Activity active = player;
+      evaluate(web, "document.getElementById('last').textContent='';true");
+      AtomicReference<View> touchButton = new AtomicReference<>();
+      runOnMainSync(() -> touchButton.set(findControl(active.getWindow().getDecorView(), "A")));
+      check(touchButton.get() != null, "touch A is available with always-visible controls");
+      runOnMainSync(() -> touchButton.get().performClick());
+      check(
+          evaluate(web, "document.getElementById('last').textContent==='z / 90'").equals("true"),
+          "touch A uses the same game profile");
+      ActivityMonitor monitor = addMonitor(SettingsActivity.class.getName(), null, false);
+      key(KeyEvent.KEYCODE_BUTTON_START);
+      for (int i = 0; i < 8; i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
+      for (int i = 0; i < 3; i++) key(KeyEvent.KEYCODE_DPAD_UP);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      settings = monitor.waitForActivityWithTimeout(5000);
+      removeMonitor(monitor);
+      check(
+          settings != null && fixture.id.equals(settings.getIntent().getStringExtra("game")),
+          "pause menu opens controls for the running game");
+      profile.set(96, "key:65");
+      key(KeyEvent.KEYCODE_BUTTON_B);
+      settings = null;
+      waitFor(web, "document.hasFocus()");
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          evaluate(web, "document.getElementById('last').textContent==='a / 65'").equals("true"),
+          "returning from settings applies new controls without restarting WebView");
+      evaluate(web, "document.getElementById('last').textContent='';true");
+      runOnMainSync(() -> touchButton.set(findControl(active.getWindow().getDecorView(), "A")));
+      check(touchButton.get() != null, "touch controls remain available after settings");
+      runOnMainSync(() -> touchButton.get().performClick());
+      check(
+          evaluate(web, "document.getElementById('last').textContent==='a / 65'").equals("true"),
+          "touch mapping refreshes after settings");
+      check(
+          generalBefore.equals(context.getSharedPreferences("controls", 0).getAll()),
+          "per-game edits preserve real general controls");
+    } finally {
+      if (touchBefore == null) settingsPreferences.edit().remove("touch").commit();
+      else settingsPreferences.edit().putString("touch", touchBefore).commit();
+      if (settings != null) {
+        Activity a = settings;
+        runOnMainSync(a::finish);
+      }
+      if (player != null) {
+        Activity a = player;
+        runOnMainSync(a::finish);
+      }
+      profile.reset();
+      if (originalLibrary == null) libraryFile.delete();
+      else Io.atomic(libraryFile, originalLibrary);
+    }
+  }
+
+  private View findControl(View root, String text) {
+    if (root instanceof android.widget.Button
+        && ((android.widget.Button) root).getText().toString().startsWith(text)) return root;
+    if (root instanceof ViewGroup)
+      for (int i = 0; i < ((ViewGroup) root).getChildCount(); i++) {
+        View found = findControl(((ViewGroup) root).getChildAt(i), text);
+        if (found != null) return found;
+      }
+    return null;
   }
 
   private void testLocalization(Context context) throws Exception {

@@ -33,7 +33,11 @@ Android conserva l'autorizzazione alla cartella selezionata. Non occorre il perm
 | Stick destro | Puntatore mouse |
 | Pressione stick destro | Clic del puntatore |
 
-La mappatura è modificabile in **Impostazioni** per tutti i pulsanti, trigger, D-pad e direzioni degli stick. Lo stick destro può passare da puntatore a pulsanti rimappabili. I controlli touch seguono la stessa mappatura. **Ripristina mappatura Xbox** ripristina i comandi standard. La navigazione dei menu mantiene A/B standard anche quando vengono cambiati i comandi del gioco.
+Il **profilo generale**, nelle preferenze della libreria, definisce i comandi comuni. Apri **Controlli del gioco** dalle azioni della scheda oppure dal menu di pausa per personalizzare un singolo gioco. I pulsanti non personalizzati continuano a seguire il profilo generale, anche quando viene aggiornato; ogni assegnazione indica se è generale o personalizzata. Puoi riportare un solo pulsante al comando generale oppure usare **Ripristina profilo generale** per eliminare tutte le personalizzazioni del gioco. Modalità dello stick destro e zona morta hanno la stessa gestione per gioco. Le modifiche si applicano tornando alla partita, senza riavviarla.
+
+Sono rimappabili pulsanti, trigger, D-pad e direzioni degli stick. Il selettore offre azioni RPG comuni, lettere A–Z, numeri 0–9, F1–F24, navigazione e modifica, modificatori, simboli e tastierino numerico. I simboli seguono il layout US indicato nel selettore; Shift, Ctrl, Alt e Meta possono essere tenuti premuti insieme a un altro pulsante. I tasti vengono inviati al gioco come eventi tastiera web: gli effetti dipendono dai comandi supportati dal gioco, senza attivare scorciatoie del sistema Android.
+
+Lo stick destro può passare da puntatore a pulsanti rimappabili. I controlli touch seguono il profilo del gioco. **Ripristina mappatura Xbox** nelle preferenze generali ripristina i comandi standard, la modalità puntatore e la zona morta al 25%. La navigazione dei menu mantiene A/B standard anche quando vengono cambiati i comandi del gioco.
 
 Stick, D-pad e pulsanti funzionano anche nella libreria, nei dialoghi e negli editor. Negli editor, sinistra/destra modifica il campo numerico selezionato. Zona morta e dimensione touch sono configurabili. I controlli touch appaiono automaticamente quando non viene rilevato un controller; è possibile forzarli visibili o nasconderli. Rotazione automatica o orientamento bloccato nelle impostazioni del player.
 

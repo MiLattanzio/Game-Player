@@ -261,4 +261,24 @@
     <string name="web_crashed">"The web engine has stopped"</string>
     <string name="web_crashed_body">"The game cannot continue in this session. Reopen it or return to the library. Existing saves are still available."</string>
     <string name="plugins">"Plugins"</string>
+    <string name="game_controls">Game controls</string>
+    <string name="controls_general_hint">General profile · Used by all games unless overridden.</string>
+    <string name="controls_game_hint">Game profile · Unchanged controls follow the general profile. Changes apply immediately to controller and touch.</string>
+    <string name="controls_custom">Custom</string>
+    <string name="controls_inherited">General</string>
+    <string name="controls_inherit">Use general setting</string>
+    <string name="controls_use_general">Use general assignment (%1$s)</string>
+    <string name="controls_reset_game">Restore general profile</string>
+    <string name="controls_reset_game_body">Remove all custom controls for this game, including stick mode and deadzone?</string>
+    <string name="controls_reset_global_body">Restore Xbox defaults, pointer mode and 25% deadzone? Games with custom controls keep their overrides.</string>
+    <string name="controls_reset">Restore</string>
+    <string name="controls_general_settings">General preferences (all games)</string>
+    <string name="keys_actions">Common game actions</string>
+    <string name="keys_letters">Letters A–Z</string>
+    <string name="keys_digits">Numbers 0–9</string>
+    <string name="keys_function">Function keys F1–F24</string>
+    <string name="keys_navigation">Navigation and editing</string>
+    <string name="keys_modifiers">Modifiers and lock keys</string>
+    <string name="keys_punctuation">Symbols and punctuation (US layout)</string>
+    <string name="keys_numpad">Numeric keypad</string>
 </resources>

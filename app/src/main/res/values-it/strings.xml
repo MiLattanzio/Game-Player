@@ -266,4 +266,24 @@
     <string name="web_crashed">"Il motore web si è arrestato"</string>
     <string name="web_crashed_body">"Il gioco non può continuare in questa sessione. Puoi riaprirlo oppure tornare alla libreria. I salvataggi già scritti restano disponibili."</string>
     <string name="plugins">"Plugin"</string>
+    <string name="game_controls">Controlli del gioco</string>
+    <string name="controls_general_hint">Profilo generale · Usato dai giochi senza assegnazioni personalizzate.</string>
+    <string name="controls_game_hint">Profilo del gioco · I comandi non personalizzati seguono il profilo generale. Le modifiche si applicano subito a controller e touch.</string>
+    <string name="controls_custom">Personalizzato</string>
+    <string name="controls_inherited">Generale</string>
+    <string name="controls_inherit">Usa impostazione generale</string>
+    <string name="controls_use_general">Usa assegnazione generale (%1$s)</string>
+    <string name="controls_reset_game">Ripristina profilo generale</string>
+    <string name="controls_reset_game_body">Rimuovere tutti i controlli personalizzati per questo gioco, inclusi modalità stick e zona morta?</string>
+    <string name="controls_reset_global_body">Ripristinare i comandi Xbox, la modalità puntatore e la zona morta al 25%? I giochi con controlli personalizzati mantengono le proprie assegnazioni.</string>
+    <string name="controls_reset">Ripristina</string>
+    <string name="controls_general_settings">Preferenze generali (tutti i giochi)</string>
+    <string name="keys_actions">Azioni comuni del gioco</string>
+    <string name="keys_letters">Lettere A–Z</string>
+    <string name="keys_digits">Numeri 0–9</string>
+    <string name="keys_function">Tasti funzione F1–F24</string>
+    <string name="keys_navigation">Navigazione e modifica</string>
+    <string name="keys_modifiers">Modificatori e tasti di blocco</string>
+    <string name="keys_punctuation">Simboli e punteggiatura (layout US)</string>
+    <string name="keys_numpad">Tastierino numerico</string>
 </resources>

@@ -654,6 +654,7 @@ public final class MainActivity extends ControllerActivity {
       g.favorite ? getString(R.string.unfavorite) : getString(R.string.favorite),
       getString(R.string.rename),
       getString(R.string.game_plugins),
+      getString(R.string.game_controls),
       getString(R.string.remove_library)
     };
     new PadDialog.Builder(this)
@@ -691,6 +692,8 @@ public final class MainActivity extends ControllerActivity {
                     .show();
               } else if (n == 4)
                 startActivity(new Intent(this, PluginsActivity.class).putExtra("game", g.id));
+              else if (n == 5)
+                startActivity(new Intent(this, SettingsActivity.class).putExtra("game", g.id));
               else
                 new PadDialog.Builder(this)
                     .setTitle(getString(R.string.remove_confirm))

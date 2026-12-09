@@ -36,6 +36,7 @@ function runtime(engine, options = {}) {
     restore: () => '{"ok":true}',
   };
   const c = {
+    PlayerKeyboard: require("../app/src/main/assets/keyboard.json"),
     PlayerI18n: require("../app/src/main/assets/i18n.js").create("en"),
     Map,
     Set,
@@ -92,6 +93,79 @@ test("two buttons mapped to the same action do not release each other", () => {
     ["keydown", "keyup"],
   );
   assert.equal(events[0].key, "Enter");
+});
+
+test("keyboard targets deliver letters, function keys, navigation, symbols and numpad locations", () => {
+  const { c, events } = runtime("HTML5");
+  const catalog = require("../app/src/main/assets/keyboard.json");
+  assert.equal(new Set(catalog.map((k) => k.keyCode)).size, catalog.length);
+  for (const [code, key, physical, location] of [
+    [65, "a", "KeyA", 0],
+    [90, "z", "KeyZ", 0],
+    [48, "0", "Digit0", 0],
+    [123, "F12", "F12", 0],
+    [135, "F24", "F24", 0],
+    [32, " ", "Space", 0],
+    [46, "Delete", "Delete", 0],
+    [219, "[", "BracketLeft", 0],
+    [97, "1", "Numpad1", 3],
+  ]) {
+    c.GamePlayer.key("button", code, true);
+    c.GamePlayer.key("button", code, false);
+    const [down, up] = events.splice(0);
+    assert.deepEqual(
+      [down.keyCode, down.which, down.key, down.code, down.location],
+      [code, code, key, physical, location],
+    );
+    assert.equal(up.type, "keyup");
+  }
+  c.GamePlayer.key("unknown", 255, true);
+  c.GamePlayer.key("unknown", 255, false);
+  assert.equal(events.length, 0);
+});
+
+test("held modifiers apply to other buttons and release without sticky keys", () => {
+  const { c, events } = runtime("MV");
+  for (const [source, code] of [
+    ["shift", 16],
+    ["ctrl", 17],
+    ["alt", 18],
+    ["meta", 91],
+    ["letter", 65],
+  ])
+    c.GamePlayer.key(source, code, true);
+  const letter = events.at(-1);
+  assert.equal(letter.key, "A");
+  for (const flag of ["shiftKey", "ctrlKey", "altKey", "metaKey"])
+    assert.equal(letter[flag], true);
+  assert.equal(letter.getModifierState("Control"), true);
+  c.GamePlayer.key("shift2", 16, true);
+  c.GamePlayer.key("shift", 16, false);
+  c.GamePlayer.key("symbol", 187, true);
+  assert.equal(events.at(-1).key, "+");
+  c.GamePlayer.release();
+  assert.equal(
+    events.filter((e) => e.type === "keydown").length,
+    events.filter((e) => e.type === "keyup").length,
+  );
+  c.GamePlayer.key("next", 90, true);
+  assert.equal(events.at(-1).key, "z");
+  for (const flag of ["shiftKey", "ctrlKey", "altKey", "metaKey"])
+    assert.equal(events.at(-1)[flag], false);
+});
+
+test("Caps Lock changes letter case and does not toggle twice for overlapping sources", () => {
+  const { c, events } = runtime("MZ");
+  c.GamePlayer.key("caps", 20, true);
+  c.GamePlayer.key("caps2", 20, true);
+  c.GamePlayer.release();
+  c.GamePlayer.key("letter", 65, true);
+  assert.equal(events.at(-1).key, "A");
+  assert.equal(events.at(-1).getModifierState("CapsLock"), true);
+  c.GamePlayer.release();
+  c.GamePlayer.key("shift", 16, true);
+  c.GamePlayer.key("letter", 65, true);
+  assert.equal(events.at(-1).key, "a");
 });
 test("disconnect and pause release all held inputs", () => {
   const { c, events } = runtime("MV");

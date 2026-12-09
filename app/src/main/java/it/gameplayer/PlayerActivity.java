@@ -58,7 +58,7 @@ public final class PlayerActivity extends ControllerActivity {
       finish();
       return;
     }
-    mapping = new InputMapping(this);
+    mapping = new InputMapping(this, game.id);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     getWindow().setDecorFitsSystemWindows(false);
     root = new FrameLayout(this);
@@ -419,7 +419,7 @@ public final class PlayerActivity extends ControllerActivity {
       getString(R.string.resume),
       "Cheat editor",
       getString(R.string.saves),
-      getString(R.string.settings_title),
+      getString(R.string.game_controls),
       getString(R.string.return_library),
       getString(R.string.game_plugins),
       getString(R.string.restart_game)
@@ -437,7 +437,9 @@ public final class PlayerActivity extends ControllerActivity {
                   }
                   if (n == 2)
                     startActivity(new Intent(this, EditorActivity.class).putExtra("game", game.id));
-                  if (n == 3) startActivity(new Intent(this, SettingsActivity.class));
+                  if (n == 3)
+                    startActivity(
+                        new Intent(this, SettingsActivity.class).putExtra("game", game.id));
                   if (n == 4) finish();
                   if (n == 5)
                     startActivity(
@@ -502,7 +504,7 @@ public final class PlayerActivity extends ControllerActivity {
         && !menuOpen
         && e.isFromSource(InputDevice.SOURCE_JOYSTICK)
         && e.getAction() == MotionEvent.ACTION_MOVE) {
-      float dz = getSharedPreferences("settings", 0).getInt("deadzone", 25) / 100f;
+      float dz = mapping.deadzone() / 100f;
       float x = e.getAxisValue(MotionEvent.AXIS_X),
           y = e.getAxisValue(MotionEvent.AXIS_Y),
           hx = e.getAxisValue(MotionEvent.AXIS_HAT_X),
@@ -511,10 +513,7 @@ public final class PlayerActivity extends ControllerActivity {
       mouseY = e.getAxisValue(MotionEvent.AXIS_RZ);
       if (Math.abs(mouseX) < dz) mouseX = 0;
       if (Math.abs(mouseY) < dz) mouseY = 0;
-      boolean rightButtons =
-          getSharedPreferences("settings", 0)
-              .getString("rightStick", "Puntatore")
-              .equals("Pulsanti rimappabili");
+      boolean rightButtons = mapping.rightStick().equals("Pulsanti rimappabili");
       if (rightButtons && !panel) {
         axis(e, "rx-", 1007, mouseX < -dz);
         axis(e, "rx+", 1008, mouseX > dz);

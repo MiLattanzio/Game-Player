@@ -91,15 +91,37 @@ final class InputMapping {
     "right"
   };
   private final SharedPreferences preferences;
+  private final SharedPreferences general;
+  private final SharedPreferences settings;
+  private final boolean perGame;
 
   InputMapping(Context c) {
-    preferences = c.getSharedPreferences("controls", 0);
+    this(c, null);
+  }
+
+  InputMapping(Context c, String gameId) {
+    general = c.getSharedPreferences("controls", 0);
+    settings = c.getSharedPreferences("settings", 0);
+    perGame = gameId != null && !gameId.isEmpty();
+    preferences = perGame ? c.getSharedPreferences("controls_game_" + Io.hash(gameId), 0) : general;
   }
 
   String action(int key) {
+    return preferences.getString("key_" + key, generalAction(key));
+  }
+
+  String generalAction(int key) {
     for (int i = 0; i < BUTTONS.length; i++)
-      if (BUTTONS[i] == key) return preferences.getString("key_" + key, DEFAULTS[i]);
+      if (BUTTONS[i] == key) return general.getString("key_" + key, DEFAULTS[i]);
     return "none";
+  }
+
+  boolean overrides(int key) {
+    return perGame && preferences.contains("key_" + key);
+  }
+
+  void inherit(int key) {
+    if (perGame) preferences.edit().remove("key_" + key).apply();
   }
 
   void set(int key, String action) {
@@ -108,9 +130,42 @@ final class InputMapping {
 
   void reset() {
     preferences.edit().clear().apply();
+    if (!perGame)
+      settings.edit().putString("rightStick", "Puntatore").putInt("deadzone", 25).apply();
+  }
+
+  String rightStick() {
+    String value = settings.getString("rightStick", "Puntatore");
+    return perGame ? preferences.getString("rightStick", value) : value;
+  }
+
+  int deadzone() {
+    int value = settings.getInt("deadzone", 25);
+    return perGame ? preferences.getInt("deadzone", value) : value;
+  }
+
+  void rightStick(String value) {
+    (perGame ? preferences : settings).edit().putString("rightStick", value).apply();
+  }
+
+  void deadzone(int value) {
+    (perGame ? preferences : settings).edit().putInt("deadzone", value).apply();
+  }
+
+  void inheritOption(String name) {
+    if (perGame) preferences.edit().remove(name).apply();
   }
 
   static int webKey(String action) {
+    if (action == null) return 0;
+    if (action.startsWith("key:")) {
+      try {
+        int key = Integer.parseInt(action.substring(4));
+        return key > 0 && key < 256 ? key : 0;
+      } catch (NumberFormatException ignored) {
+        return 0;
+      }
+    }
     switch (action) {
       case "ok":
         return 13;

@@ -53,6 +53,13 @@ class GameWebClient extends WebViewClient {
       if (path.isEmpty()) path = game.entry;
       if (path.startsWith("__player/")) {
         String asset = path.substring(9);
+        if (asset.equals("keyboard.js"))
+          return response(
+              "application/javascript",
+              200,
+              "OK",
+              ("window.PlayerKeyboard=" + Io.text(context.getAssets().open("keyboard.json")) + ";")
+                  .getBytes(StandardCharsets.UTF_8));
         if (asset.equals("locale.js"))
           return response("application/javascript", 200, "OK", Ui.webLocale(context));
         if (!asset.equals("i18n.js")
@@ -103,6 +110,7 @@ class GameWebClient extends WebViewClient {
                 + "<script src=\"/__player/locale.js\"></script><script"
                 + " src=\"/__player/i18n.js\"></script>"
                 + (desktopCompatibility ? "<script src=\"/__player/desktop.js\"></script>" : "")
+                + "<script src=\"/__player/keyboard.js\"></script>"
                 + "<script src=\"/__player/runtime.js\"></script><script"
                 + " src=\"/__player/tools.js\"></script>";
         java.util.regex.Matcher head =

@@ -1,5 +1,11 @@
 # Verifiche tecniche
 
+## Profili dei controlli per gioco
+
+La versione 0.1.24 include 76 test JavaScript e i controlli Java su salvataggi e archivi. I nuovi test verificano gli eventi per lettere, numeri, tasti funzione, simboli e tastierino numerico, le combinazioni con modificatori e il rilascio dei pulsanti condivisi. Compilazione e lint Android completati senza errori.
+
+Le prove su dispositivo verificano ereditarietà del profilo generale, isolamento tra giochi, persistenza, ripristino delle assegnazioni, modalità stick e zona morta. Con un gioco HTML5 dimostrativo sono stati verificati selezione dei tasti con Xbox in portrait e landscape, conservazione del focus, comandi touch e applicazione delle modifiche alla partita senza ricreare la WebView. Le impostazioni precedenti vengono ripristinate e il gioco dimostrativo viene rimosso dalla libreria al termine delle prove.
+
 ## Inizializzazione delle finestre dei nomi
 
 La versione 0.1.23 corregge l'inizializzazione del colore in `MPP_MessageEX` per MV. I test sintetici riproducono il campionamento della palette prima dell'assegnazione del colore, verificano i colori successivi, gli argomenti e il valore restituito dal costruttore, gli override tardivi e l'installazione ripetuta. Plugin disattivati, altri motori ed errori indipendenti restano invariati. I test JavaScript sono 73, oltre ai controlli Java su archivi e salvataggi.

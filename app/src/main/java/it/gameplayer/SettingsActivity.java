@@ -83,6 +83,18 @@ public final class SettingsActivity extends ControllerActivity {
           body,
           Ui.button(
               this,
+              getString(R.string.themes),
+              () -> startActivity(new Intent(this, ThemesActivity.class))));
+      Ui.add(
+          body,
+          Ui.button(
+              this,
+              getString(R.string.tutorial),
+              () -> startActivity(new Intent(this, OnboardingActivity.class))));
+      Ui.add(
+          body,
+          Ui.button(
+              this,
               getString(
                   R.string.desktop_setting,
                   getString(

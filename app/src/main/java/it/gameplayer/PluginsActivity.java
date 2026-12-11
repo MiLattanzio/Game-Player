@@ -55,8 +55,9 @@ public final class PluginsActivity extends ControllerActivity {
     Ui.add(root, status);
     list = new ListView(this);
     list.setDividerHeight(Ui.dp(this, 1));
-    list.setSelector(Ui.shape(0xff2e3c33, Ui.GREEN));
-    list.setCacheColorHint(Ui.BG);
+    list.setSelector(
+        MenuTheme.of(this).shape(this, MenuTheme.of(this).selected, MenuTheme.of(this).accent));
+    list.setCacheColorHint(MenuTheme.of(this).bg);
     adapter =
         new BaseAdapter() {
           public int getCount() {
@@ -87,7 +88,9 @@ public final class PluginsActivity extends ControllerActivity {
             GamePlugins.Plugin plugin = visible.get(position);
             TextView title = (TextView) row.getChildAt(0), detail = (TextView) row.getChildAt(1);
             title.setText(plugin.name);
-            title.setTextColor(catalog.enabled(plugin, draft) ? Ui.GREEN : Ui.TEXT);
+            title.setTextColor(
+                MenuTheme.of(PluginsActivity.this)
+                    .color(catalog.enabled(plugin, draft) ? Ui.GREEN : Ui.TEXT));
             String text =
                 (catalog.enabled(plugin, draft)
                         ? getString(R.string.plugin_on)

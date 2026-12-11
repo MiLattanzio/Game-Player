@@ -35,6 +35,13 @@ public final class DeviceChecks extends Instrumentation {
   public void onStart() {
     try {
       Context context = getTargetContext();
+      if (options != null && "true".equals(options.getString("libraryExperienceOnly"))) {
+        testLibraryExperience(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       if (options != null && "true".equals(options.getString("controlsOnly"))) {
         testControls(context);
         Bundle result = new Bundle();
@@ -1200,6 +1207,342 @@ public final class DeviceChecks extends Instrumentation {
     check(scan.folders == 4, "scan does not descend below a folder containing index.html");
     check(scan.games.get(0).title.equals("Controller Lab"), "scanner extracts the HTML game title");
     return scan.games.get(0);
+  }
+
+  private void testLibraryExperience(Context context) throws Exception {
+    String authority = "it.gameplayer.tests.documents";
+    String root = "content://" + authority + "/tree/import-root";
+    android.net.Uri exe =
+        android.provider.DocumentsContract.buildDocumentUri(authority, "import-exe");
+    GameScanner.Result single =
+        SingleGameImport.scan(context, root, exe, new AtomicBoolean(), (f, g, p) -> {});
+    check(
+        single.games.size() == 1 && single.errors.isEmpty(),
+        "EXE locates one web game in www without scanning sibling games");
+    check(single.folders == 2, "EXE discovery stops below the first index.html");
+    GameScanner.Result html =
+        SingleGameImport.scan(
+            context,
+            root,
+            android.provider.DocumentsContract.buildDocumentUri(authority, "import-index"),
+            new AtomicBoolean(),
+            (f, g, p) -> {});
+    GameScanner.Result folder =
+        SingleGameImport.scan(
+            context,
+            "content://" + authority + "/tree/import-game",
+            null,
+            new AtomicBoolean(),
+            (f, g, p) -> {});
+    check(
+        html.games.size() == 1
+            && single.games.get(0).id.equals(html.games.get(0).id)
+            && single.games.get(0).id.equals(folder.games.get(0).id),
+        "EXE, HTML and nested tree grants produce the same game identity");
+    GameScanner.Result dual =
+        SingleGameImport.scan(
+            context,
+            "content://" + authority + "/tree/dual-entry",
+            android.provider.DocumentsContract.buildDocumentUri(authority, "dual-htm"),
+            new AtomicBoolean(),
+            (f, g, p) -> {});
+    check(
+        dual.games.size() == 1 && dual.games.get(0).entry.equals("index.html"),
+        "HTML and HTM aliases in one folder keep the canonical scan identity");
+    GameScanner.Result top =
+        SingleGameImport.scan(
+            context,
+            "content://" + authority + "/tree/top-exe",
+            android.provider.DocumentsContract.buildDocumentUri(authority, "top-file-exe"),
+            new AtomicBoolean(),
+            (f, g, p) -> {});
+    check(
+        top.games.size() == 1 && top.folders == 1,
+        "top-level index prevents unnecessary EXE subfolder scans");
+    GameScanner.Result many =
+        SingleGameImport.scan(context, root, null, new AtomicBoolean(), (f, g, p) -> {});
+    check(
+        many.games.size() == 2,
+        "ambiguous single-game folder returns choices instead of adding all games");
+    boolean wrong = false;
+    try {
+      SingleGameImport.scan(
+          context,
+          "content://" + authority + "/tree/game",
+          exe,
+          new AtomicBoolean(),
+          (f, g, p) -> {});
+    } catch (IllegalArgumentException e) {
+      wrong = true;
+    }
+    check(wrong, "wrong folder cannot silently import an unrelated game");
+    check(
+        SingleGameImport.scan(context, root, exe, new AtomicBoolean(true), (f, g, p) -> {})
+            .cancelled,
+        "cancelled import cannot add games");
+    check(
+        SingleGameImport.supported("GAME.EXE")
+            && SingleGameImport.supported("INDEX.HTM")
+            && !SingleGameImport.supported("archive.zip"),
+        "file validation accepts supported entries case-insensitively");
+    File dir = new File(context.getCacheDir(), "import-check");
+    dir.mkdirs();
+    Context isolated =
+        new ContextWrapper(context) {
+          @Override
+          public File getFilesDir() {
+            return dir;
+          }
+        };
+    File isolatedLibrary = new File(dir, "library.json");
+    isolatedLibrary.delete();
+    Library library = new Library(isolated);
+    Game first = single.games.get(0);
+    first.favorite = true;
+    first.lastPlayed = 123;
+    first.customTitle = true;
+    first.title = "Custom fixture";
+    library.merge(first);
+    long added = first.addedAt;
+    library.merge(html.games.get(0));
+    library.merge(folder.games.get(0));
+    library.save();
+    check(
+        library.games.size() == 1
+            && library.games.get(0).favorite
+            && library.games.get(0).lastPlayed == 123
+            && library.games.get(0).addedAt == added
+            && library.games.get(0).title.equals("Custom fixture"),
+        "reimport preserves a single entry and all personal metadata");
+    isolatedLibrary.delete();
+    SharedPreferences prefs = context.getSharedPreferences("settings", 0);
+    String oldTheme = prefs.getString("menuTheme", null);
+    boolean hadOnboarding = prefs.contains("onboardingCompleted"),
+        oldOnboarding = prefs.getBoolean("onboardingCompleted", false);
+    Activity guide = null, themes = null, importer = null;
+    MainActivity main = null;
+    try {
+      prefs.edit().remove("onboardingCompleted").commit();
+      ActivityMonitor monitor = addMonitor(OnboardingActivity.class.getName(), null, false);
+      main =
+          (MainActivity)
+              startActivitySync(
+                  new Intent(context, MainActivity.class)
+                      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+      guide = waitForMonitorWithTimeout(monitor, 5000);
+      check(guide != null, "first launch opens the tutorial automatically");
+      removeMonitor(monitor);
+      Activity activeGuide = guide;
+      runOnMainSync(
+          () -> activeGuide.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+      SystemClock.sleep(350);
+      waitForIdleSync();
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check((Integer) field(guide, "step") == 1, "Xbox A advances the tutorial");
+      runOnMainSync(
+          () -> activeGuide.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+      SystemClock.sleep(350);
+      waitForIdleSync();
+      check((Integer) field(guide, "step") == 1, "tutorial preserves its step across rotation");
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          OnboardingActivity.completed(context),
+          "completing the tutorial persists the first-launch marker");
+      guide = null;
+      MainActivity activeMain = main;
+      runOnMainSync(activeMain::finish);
+      main = null;
+      monitor = addMonitor(OnboardingActivity.class.getName(), null, false);
+      main =
+          (MainActivity)
+              startActivitySync(
+                  new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      check(
+          waitForMonitorWithTimeout(monitor, 400) == null,
+          "tutorial does not reopen on subsequent launches");
+      removeMonitor(monitor);
+      activeMain = main;
+      MainActivity libraryScreen = main;
+      Field libraryField = MainActivity.class.getDeclaredField("library");
+      libraryField.setAccessible(true);
+      Method render = MainActivity.class.getDeclaredMethod("render");
+      render.setAccessible(true);
+      Library empty = new Library(isolated);
+      for (MenuTheme theme : MenuTheme.values()) {
+        theme.save(context);
+        for (int orientation :
+            new int[] {
+              ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }) {
+          runOnMainSync(() -> libraryScreen.setRequestedOrientation(orientation));
+          SystemClock.sleep(350);
+          waitForIdleSync();
+          runOnMainSync(() -> {
+            try {
+              libraryField.set(libraryScreen, empty);
+              render.invoke(libraryScreen);
+            } catch (Exception e) {
+              throw new RuntimeException(e);
+            }
+          });
+          waitForIdleSync();
+          View choose =
+              findControl(
+                  main.getWindow().getDecorView(), context.getString(R.string.choose_scan_folder));
+          check(
+              choose != null
+                  && choose.hasFocus()
+                  && choose.getWidth() > 0
+                  && choose.getHeight() >= Ui.dp(main, 48),
+              theme
+                  + " empty library focuses the central scan action in orientation "
+                  + orientation);
+          key(KeyEvent.KEYCODE_DPAD_DOWN);
+          check(
+              main.getCurrentFocus() instanceof android.widget.Button
+                  && ((android.widget.Button) main.getCurrentFocus())
+                      .getText()
+                      .equals(context.getString(R.string.add_single_game)),
+              theme + " controller reaches single-game import");
+          key(KeyEvent.KEYCODE_DPAD_UP);
+          check(choose.hasFocus(), theme + " controller returns to folder scan");
+          ActivityMonitor picker =
+              addMonitor(
+                  new IntentFilter(Intent.ACTION_OPEN_DOCUMENT_TREE),
+                  new ActivityResult(Activity.RESULT_CANCELED, null),
+                  true);
+          key(KeyEvent.KEYCODE_BUTTON_A);
+          check(picker.getHits() == 1, "central action opens the Android folder picker");
+          removeMonitor(picker);
+          runOnMainSync(() -> {
+            try {
+              libraryField.set(libraryScreen, empty);
+              render.invoke(libraryScreen);
+            } catch (Exception e) {
+              throw new RuntimeException(e);
+            }
+          });
+          waitForIdleSync();
+          if ("true".equals(options.getString("screenshots"))) {
+            android.graphics.Bitmap bitmap = getUiAutomation().takeScreenshot();
+            try (FileOutputStream out =
+                new FileOutputStream(
+                    new File(
+                        context.getCacheDir(),
+                        "menu-"
+                            + theme.name().toLowerCase(java.util.Locale.ROOT)
+                            + "-"
+                            + orientation
+                            + ".png"))) {
+              bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+            }
+            bitmap.recycle();
+          }
+        }
+      }
+      Library showcase = new Library(isolated);
+      for (int i = 0; i < 9; i++) {
+        Game sample = Game.from(first.json());
+        sample.id = "theme-fixture-" + i;
+        sample.title =
+            new String[] {"Aurora — a long synthetic game title", "Moonlight", "Horizons"}[i % 3]
+                + " "
+                + (i + 1);
+        sample.engine = new String[] {"MV", "MZ", "HTML5"}[i % 3];
+        sample.icon = "";
+        sample.customTitle = false;
+        sample.addedAt = System.currentTimeMillis();
+        showcase.games.add(sample);
+      }
+      for (MenuTheme theme : MenuTheme.values()) {
+        theme.save(context);
+        for (int orientation :
+            new int[] {
+              ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }) {
+          runOnMainSync(() -> libraryScreen.setRequestedOrientation(orientation));
+          SystemClock.sleep(350);
+          waitForIdleSync();
+          runOnMainSync(() -> {
+            try {
+              libraryField.set(libraryScreen, showcase);
+              render.invoke(libraryScreen);
+            } catch (Exception e) {
+              throw new RuntimeException(e);
+            }
+          });
+          waitForIdleSync();
+          android.widget.GridView grid = (android.widget.GridView) field(main, "grid");
+          check(
+              grid.getChildCount() > 0 && grid.hasFocus(),
+              theme + " renders populated cards in orientation " + orientation);
+          key(KeyEvent.KEYCODE_DPAD_DOWN);
+          check(
+              (Integer) field(main, "selectedIndex") > 0,
+              theme + " controller navigates populated cards");
+          if ("true".equals(options.getString("screenshots"))) {
+            android.graphics.Bitmap bitmap = getUiAutomation().takeScreenshot();
+            try (FileOutputStream out =
+                new FileOutputStream(
+                    new File(
+                        context.getCacheDir(),
+                        "cards-"
+                            + theme.name().toLowerCase(java.util.Locale.ROOT)
+                            + "-"
+                            + orientation
+                            + ".png"))) {
+              bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+            }
+            bitmap.recycle();
+          }
+        }
+      }
+      themes =
+          startActivitySync(
+              new Intent(context, ThemesActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      MenuTheme before = MenuTheme.of(context);
+      key(KeyEvent.KEYCODE_DPAD_LEFT);
+      key(KeyEvent.KEYCODE_DPAD_UP);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(
+          MenuTheme.of(context) != before, "Xbox selects a different theme from the preview menu");
+      Activity themeScreen = themes;
+      runOnMainSync(themeScreen::finish);
+      themes = null;
+      importer =
+          startActivitySync(
+              new Intent(context, ImportActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      waitForIdleSync();
+      IntentFilter fileFilter = new IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+      fileFilter.addCategory(Intent.CATEGORY_OPENABLE);
+      fileFilter.addDataType("*/*");
+      ActivityMonitor files =
+          addMonitor(fileFilter, new ActivityResult(Activity.RESULT_CANCELED, null), true);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(files.getHits() == 1, "Xbox opens the EXE/HTML picker from single-game import");
+      removeMonitor(files);
+      key(KeyEvent.KEYCODE_DPAD_DOWN);
+      ActivityMonitor folders =
+          addMonitor(
+              new IntentFilter(Intent.ACTION_OPEN_DOCUMENT_TREE),
+              new ActivityResult(Activity.RESULT_CANCELED, null),
+              true);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(folders.getHits() == 1, "Xbox can choose a game folder as an alternative");
+      removeMonitor(folders);
+    } finally {
+      for (Activity activity : new Activity[] {importer, themes, guide, main})
+        if (activity != null) runOnMainSync(activity::finish);
+      SharedPreferences.Editor restore = prefs.edit();
+      if (oldTheme == null) restore.remove("menuTheme");
+      else restore.putString("menuTheme", oldTheme);
+      if (hadOnboarding) restore.putBoolean("onboardingCompleted", oldOnboarding);
+      else restore.remove("onboardingCompleted");
+      restore.commit();
+      isolatedLibrary.delete();
+      dir.delete();
+    }
   }
 
   private void testControls(Context context) throws Exception {

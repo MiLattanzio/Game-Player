@@ -52,22 +52,23 @@ final class Ui {
     TextView t = new TextView(c);
     t.setText(text);
     t.setTextSize(size);
-    t.setTextColor(color);
+    t.setTextColor(MenuTheme.of(c).color(color));
     return t;
   }
 
   static Button button(Context c, String label, Runnable click) {
     Button b = new Button(c);
     b.setText(label);
-    b.setTextColor(TEXT);
+    b.setTextColor(MenuTheme.of(c).text);
     b.setTextSize(13);
     b.setAllCaps(false);
     b.setMinHeight(dp(c, 48));
     b.setMinimumHeight(dp(c, 48));
     b.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
-    b.setBackground(background());
+    b.setBackground(MenuTheme.of(c).button(c));
     b.setOnClickListener(v -> click.run());
     b.setFocusable(true);
+    b.setFocusableInTouchMode(true);
     return b;
   }
 
@@ -85,7 +86,7 @@ final class Ui {
 
   static LinearLayout screen(Activity activity, String title, String subtitle) {
     LinearLayout root = column(activity);
-    root.setBackgroundColor(BG);
+    root.setBackground(MenuTheme.of(activity).backdrop());
     root.setPadding(dp(activity, 18), dp(activity, 16), dp(activity, 18), dp(activity, 12));
     root.setOnApplyWindowInsetsListener((v, insets) -> {
       android.graphics.Insets edges =

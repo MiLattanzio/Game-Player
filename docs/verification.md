@@ -92,3 +92,9 @@ La suite non esporta automaticamente schermate e non include testo della pagina 
 ## Limiti
 
 I controlli verificano i comportamenti indicati, non l'intero svolgimento dei giochi o tutti i plugin possibili. Le prove su un dispositivo non certificano ogni versione Android, WebView o GPU. Moduli nativi NW.js/Node.js e risorse remote non sono supportati.
+
+## Avvio, importazione singola e temi
+
+`adb shell am instrument -w -e libraryExperienceOnly true it.gameplayer.tests/it.gameplayer.DeviceChecks`
+
+Il controllo usa il provider SAF sintetico: EXE con `www`, indice nella cartella principale, selezione HTML diretta, cartelle ambigue, permesso su una cartella diversa, annullamento e identità stabile attraverso radici diverse. Verifica che la reimportazione mantenga una sola scheda e conservi preferiti, nome e date. Prova il tutorial soltanto al primo avvio, avanzamento Xbox e rotazione; poi i pulsanti centrali e i quattro temi in entrambi gli orientamenti, compreso l’apertura dei selettori tramite controller. Libreria e preferenze personali vengono preservate. `-e screenshots true` salva nel cache del dispositivo soltanto le schermate sintetiche della libreria vuota.

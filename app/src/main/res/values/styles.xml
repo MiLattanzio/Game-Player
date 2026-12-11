@@ -8,4 +8,22 @@
         <item name="android:navigationBarColor">#11151C</item>
         <item name="android:statusBarColor">#11151C</item>
     </style>
+    <style name="ThemeAurora" parent="AppTheme">
+        <item name="android:colorAccent">#83E4F2</item>
+        <item name="android:windowBackground">#101728</item>
+    </style>
+    <style name="ThemeConsole" parent="AppTheme">
+        <item name="android:colorAccent">#FFCE77</item>
+        <item name="android:windowBackground">#17191D</item>
+    </style>
+    <style name="ThemePaper" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#126451</item>
+        <item name="android:windowBackground">#F3F0E9</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F3F0E9</item>
+        <item name="android:navigationBarColor">#F3F0E9</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
 </resources>

@@ -28,6 +28,9 @@ public final class MainActivity extends ControllerActivity {
   private GameGridAdapter adapter;
   private TextView status, footer;
   private LinearLayout empty;
+  private ScrollView emptyScroll;
+  private MenuTheme renderedTheme;
+  private final List<Button> emptyButtons = new ArrayList<>();
   private final List<Button> toolbar = new ArrayList<>();
   private final List<Button> tabs = new ArrayList<>();
   private String filter = "", category = "Tutti", selectedId = "";
@@ -55,6 +58,8 @@ public final class MainActivity extends ControllerActivity {
     adapter = new GameGridAdapter(this);
     load();
     if (library != null) render();
+    if (state == null && !OnboardingActivity.completed(this))
+      startActivity(new Intent(this, OnboardingActivity.class));
   }
 
   private void load() {
@@ -70,9 +75,17 @@ public final class MainActivity extends ControllerActivity {
     super.onResume();
     if (library != null && !scanning) {
       load();
-      renderCards();
+      if (renderedTheme != MenuTheme.of(this)) render();
+      else renderCards();
       refreshSaveDates();
     }
+  }
+
+  @Override
+  protected void onPause() {
+    dateGeneration++;
+    readingDates = false;
+    super.onPause();
   }
 
   @Override
@@ -91,9 +104,12 @@ public final class MainActivity extends ControllerActivity {
 
   private void render() {
     boolean landscape = getResources().getConfiguration().screenWidthDp >= 700;
-    columns = Math.max(1, getResources().getConfiguration().screenWidthDp / 265);
+    renderedTheme = MenuTheme.of(this);
+    renderedTheme.applyWindow(this);
+    columns =
+        Math.max(1, getResources().getConfiguration().screenWidthDp / renderedTheme.columnWidth);
     LinearLayout root = Ui.column(this);
-    root.setBackgroundColor(Ui.BG);
+    root.setBackground(renderedTheme.backdrop());
     root.setOnApplyWindowInsetsListener((view, insets) -> {
       android.graphics.Insets edges =
           insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -140,6 +156,7 @@ public final class MainActivity extends ControllerActivity {
         header,
         smallButton(getString(R.string.sort), getString(R.string.sort_games), this::sort),
         76);
+    addTool(header, smallButton("+", getString(R.string.add_games), this::addMenu), 44);
     Button more = smallButton("⋮", getString(R.string.library_menu), this::menu);
     more.setTextSize(25);
     addTool(header, more, 48);
@@ -184,10 +201,14 @@ public final class MainActivity extends ControllerActivity {
         });
     grid.setOnFocusChangeListener((view, focused) -> highlight());
     content.addView(grid, new FrameLayout.LayoutParams(-1, -1));
+    emptyScroll = new ScrollView(this);
+    emptyScroll.setFillViewport(true);
+    emptyScroll.setFocusable(false);
     empty = Ui.column(this);
     empty.setGravity(Gravity.CENTER);
     empty.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 12));
-    content.addView(empty, new FrameLayout.LayoutParams(-1, -1));
+    emptyScroll.addView(empty, new ScrollView.LayoutParams(-1, -1));
+    content.addView(emptyScroll, new FrameLayout.LayoutParams(-1, -1));
     footer = Ui.text(this, "", 11, Ui.MUTED);
     footer.setSingleLine();
     footer.setEllipsize(TextUtils.TruncateAt.END);
@@ -198,7 +219,7 @@ public final class MainActivity extends ControllerActivity {
     renderCards();
     grid.post(() -> {
       if (adapter.getCount() > 0) selectGame(selectedIndex, true);
-      else toolbar.get(0).requestFocusFromTouch();
+      else focusGames();
     });
   }
 
@@ -213,13 +234,7 @@ public final class MainActivity extends ControllerActivity {
     button.setTextSize(12);
     button.setSingleLine();
     button.setFocusableInTouchMode(true);
-    android.graphics.drawable.StateListDrawable background =
-        new android.graphics.drawable.StateListDrawable();
-    background.addState(new int[] {android.R.attr.state_focused}, Ui.shape(0xff3d513a, Ui.GREEN));
-    background.addState(new int[] {android.R.attr.state_selected}, Ui.shape(0xff2e3c33, 0));
-    background.addState(new int[] {android.R.attr.state_pressed}, Ui.shape(0xff3d513a, Ui.GREEN));
-    background.addState(new int[] {}, Ui.shape(Ui.SURFACE, 0));
-    button.setBackground(background);
+    button.setBackground(renderedTheme.button(this));
     button.setOnFocusChangeListener((view, focused) -> {
       highlight();
     });
@@ -254,43 +269,92 @@ public final class MainActivity extends ControllerActivity {
     adapter.active = grid.hasFocus();
     adapter.notifyDataSetChanged();
     grid.setVisibility(adapter.getCount() == 0 ? View.GONE : View.VISIBLE);
-    empty.setVisibility(adapter.getCount() == 0 ? View.VISIBLE : View.GONE);
+    emptyScroll.setVisibility(adapter.getCount() == 0 ? View.VISIBLE : View.GONE);
     if (adapter.getCount() == 0) {
+      int focused = emptyButtons.indexOf(getCurrentFocus());
+      emptyButtons.clear();
       empty.removeAllViews();
-      Ui.add(
-          empty,
+      boolean noLibrary = library.games.isEmpty();
+      LinearLayout card = Ui.column(this);
+      card.setGravity(Gravity.CENTER_HORIZONTAL);
+      empty.addView(
+          card,
+          new LinearLayout.LayoutParams(
+              Math.min(
+                  Ui.dp(this, 520),
+                  getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 72)),
+              -2));
+      TextView symbol = Ui.text(this, noLibrary ? "+" : "⌕", 44, Ui.GREEN);
+      symbol.setGravity(Gravity.CENTER);
+      Ui.add(card, symbol);
+      TextView title =
           Ui.text(
               this,
-              library.games.isEmpty()
-                  ? getString(R.string.empty_library_title)
-                  : getString(R.string.no_games),
-              22,
-              Ui.TEXT));
-      Ui.add(
-          empty,
+              getString(noLibrary ? R.string.empty_library_title : R.string.no_games),
+              24,
+              Ui.TEXT);
+      title.setTypeface(null, Typeface.BOLD);
+      title.setGravity(Gravity.CENTER);
+      Ui.add(card, title);
+      TextView hint =
           Ui.text(
               this,
-              library.games.isEmpty()
-                  ? getString(R.string.empty_library_body)
-                  : getString(R.string.empty_filter),
+              getString(noLibrary ? R.string.empty_library_intro : R.string.empty_filter),
               14,
-              Ui.MUTED));
-      Ui.add(
-          empty,
+              Ui.MUTED);
+      hint.setGravity(Gravity.CENTER);
+      Ui.add(card, hint);
+      Button primary =
           Ui.button(
               this,
-              library.games.isEmpty()
-                  ? getString(R.string.add_folder)
-                  : getString(R.string.show_all),
+              getString(noLibrary ? R.string.choose_scan_folder : R.string.show_all),
               () -> {
-                if (library.games.isEmpty()) pick();
+                if (noLibrary) pick();
                 else {
                   filter = "";
                   category = "Tutti";
                   renderCards();
                   focusGames();
                 }
-              }));
+              });
+      primary.setTextSize(16);
+      primary.setTypeface(null, Typeface.BOLD);
+      // A persistent outline makes the main action visible before a controller is used.
+      android.graphics.drawable.StateListDrawable callToAction =
+          new android.graphics.drawable.StateListDrawable();
+      callToAction.addState(
+          new int[] {android.R.attr.state_focused},
+          renderedTheme.shape(this, renderedTheme.accent, renderedTheme.text));
+      callToAction.addState(
+          new int[] {android.R.attr.state_pressed},
+          renderedTheme.shape(this, renderedTheme.accent, renderedTheme.text));
+      callToAction.addState(
+          new int[] {}, renderedTheme.shape(this, renderedTheme.selected, renderedTheme.accent));
+      primary.setBackground(callToAction);
+      primary.setTextColor(
+          new android.content.res.ColorStateList(
+              new int[][] {
+                new int[] {android.R.attr.state_focused},
+                new int[] {android.R.attr.state_pressed},
+                new int[] {}
+              },
+              new int[] {renderedTheme.bg, renderedTheme.bg, renderedTheme.text}));
+      Ui.add(card, primary);
+      emptyButtons.add(primary);
+      if (noLibrary) {
+        Button single = Ui.button(this, getString(R.string.add_single_game), this::addSingle);
+        Ui.add(card, single);
+        emptyButtons.add(single);
+        Button help =
+            Ui.button(
+                this,
+                getString(R.string.tutorial),
+                () -> startActivity(new Intent(this, OnboardingActivity.class)));
+        Ui.add(card, help);
+        emptyButtons.add(help);
+      }
+      if (focused >= 0)
+        emptyButtons.get(Math.min(focused, emptyButtons.size() - 1)).requestFocusFromTouch();
     }
     for (int i = 0; i < tabs.size(); i++) tabs.get(i).setSelected(CATEGORIES[i].equals(category));
     updateStatus();
@@ -334,6 +398,7 @@ public final class MainActivity extends ControllerActivity {
 
   private void focusGames() {
     if (adapter.getCount() > 0) selectGame(selectedIndex, true);
+    else if (!emptyButtons.isEmpty()) emptyButtons.get(0).requestFocusFromTouch();
   }
 
   private void chooseCategory(String label) {
@@ -405,23 +470,48 @@ public final class MainActivity extends ControllerActivity {
         .show();
   }
 
-  private void menu() {
+  private void addSingle() {
+    startActivity(new Intent(this, ImportActivity.class));
+  }
+
+  private void addMenu() {
     new PadDialog.Builder(this)
-        .setTitle(getString(R.string.library))
+        .setTitle(R.string.add_games)
         .setItems(
             new String[] {
-              getString(R.string.add_folder),
+              getString(R.string.choose_scan_folder), getString(R.string.add_single_game)
+            },
+            (d, index) -> {
+              if (index == 0) pick();
+              else addSingle();
+            })
+        .setNegativeButton(R.string.cancel, null)
+        .show();
+  }
+
+  private void menu() {
+    new PadDialog.Builder(this)
+        .setTitle(R.string.library)
+        .setItems(
+            new String[] {
+              getString(R.string.choose_scan_folder),
+              getString(R.string.add_single_game),
               getString(R.string.rescan),
+              getString(R.string.themes),
+              getString(R.string.tutorial),
               getString(R.string.settings_controller)
             },
             (dialog, index) -> {
               if (index == 0) pick();
-              else if (index == 1) {
+              else if (index == 1) addSingle();
+              else if (index == 2) {
                 if (library.roots.isEmpty()) pick();
                 else scan();
-              } else startActivity(new Intent(this, SettingsActivity.class));
+              } else if (index == 3) startActivity(new Intent(this, ThemesActivity.class));
+              else if (index == 4) startActivity(new Intent(this, OnboardingActivity.class));
+              else startActivity(new Intent(this, SettingsActivity.class));
             })
-        .setNegativeButton(getString(R.string.close), null)
+        .setNegativeButton(R.string.close, null)
         .show();
   }
 
@@ -534,6 +624,15 @@ public final class MainActivity extends ControllerActivity {
       }
       return;
     }
+    int emptyIndex = emptyButtons.indexOf(getCurrentFocus());
+    if (adapter.getCount() == 0 && emptyIndex >= 0) {
+      if (up && emptyIndex == 0) toolbar.get(0).requestFocusFromTouch();
+      else if (up || down)
+        emptyButtons
+            .get(Math.max(0, Math.min(emptyButtons.size() - 1, emptyIndex + (down ? 1 : -1))))
+            .requestFocusFromTouch();
+      return;
+    }
     int index = toolbar.indexOf(getCurrentFocus());
     if (down && adapter.getCount() > 0) focusGames();
     else if (!up && !down && index >= 0)
@@ -542,8 +641,7 @@ public final class MainActivity extends ControllerActivity {
               (index + (key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : toolbar.size() - 1))
                   % toolbar.size())
           .requestFocusFromTouch();
-    else if (down && empty.getChildCount() > 0)
-      empty.getChildAt(empty.getChildCount() - 1).requestFocusFromTouch();
+    else if (down && !emptyButtons.isEmpty()) emptyButtons.get(0).requestFocusFromTouch();
     else if (index < 0) toolbar.get(0).requestFocusFromTouch();
   }
 

@@ -62,10 +62,13 @@ public final class FixtureDocumentsProvider extends ContentProvider {
     for (String id : ids) {
       boolean audio = id.startsWith("audio-file:");
       boolean archive = id.startsWith("archive-file:");
+      boolean exe = id.equals("import-exe") || id.endsWith("-file-exe");
       boolean file =
-          audio
+          exe
+              || audio
               || archive
               || id.endsWith("index")
+              || id.equals("dual-htm")
               || id.endsWith("script")
               || id.startsWith("dated-");
       MatrixCursor.RowBuilder row = cursor.newRow();
@@ -77,27 +80,33 @@ public final class FixtureDocumentsProvider extends ContentProvider {
             break;
           case "_display_name":
             value =
-                archive
-                    ? id.substring("archive-file:".length())
-                    : id.equals("archive-dir")
-                        ? "æfì▐"
-                        : audio
-                            ? id.substring("audio-file:".length())
-                            : id.equals("engine-js")
-                                ? "js"
-                                : id.equals("core-script")
-                                    ? "rpg_core.js"
-                                    : id.equals("main-script")
-                                        ? "main.js"
-                                        : id.equals("save-dates")
-                                            ? "save"
-                                            : id.equals("dated-slot")
-                                                ? "file1.rpgsave"
-                                                : id.equals("dated-config")
-                                                    ? "config.rpgsave"
-                                                    : id.equals("dated-global")
-                                                        ? "global.rpgsave"
-                                                        : file ? "index.html" : id;
+                id.equals("dual-htm")
+                    ? "index.htm"
+                    : exe
+                        ? "Game.exe"
+                        : id.equals("import-www")
+                            ? "www"
+                            : archive
+                                ? id.substring("archive-file:".length())
+                                : id.equals("archive-dir")
+                                    ? "æfì▐"
+                                    : audio
+                                        ? id.substring("audio-file:".length())
+                                        : id.equals("engine-js")
+                                            ? "js"
+                                            : id.equals("core-script")
+                                                ? "rpg_core.js"
+                                                : id.equals("main-script")
+                                                    ? "main.js"
+                                                    : id.equals("save-dates")
+                                                        ? "save"
+                                                        : id.equals("dated-slot")
+                                                            ? "file1.rpgsave"
+                                                            : id.equals("dated-config")
+                                                                ? "config.rpgsave"
+                                                                : id.equals("dated-global")
+                                                                    ? "global.rpgsave"
+                                                                    : file ? "index.html" : id;
             break;
           case "mime_type":
             value = file ? "text/html" : DocumentsContract.Document.MIME_TYPE_DIR;
@@ -121,6 +130,18 @@ public final class FixtureDocumentsProvider extends ContentProvider {
 
   public Cursor queryChildDocuments(String id, String[] projection, String order) {
     switch (id) {
+      case "dual-entry":
+        return rows(projection, "dual-index", "dual-htm");
+      case "import-root":
+        return rows(projection, "import-game", "game");
+      case "import-game":
+        return rows(projection, "import-exe", "import-www");
+      case "import-www":
+        return rows(projection, "import-index", "hidden");
+      case "top-exe":
+        return rows(projection, "top-file-exe", "top-index", "hidden");
+      case "unsupported-exe":
+        return rows(projection, "unsupported-file-exe");
       case "archive-root":
         return rows(projection, "archive-dir");
       case "archive-dir":
@@ -186,6 +207,7 @@ public final class FixtureDocumentsProvider extends ContentProvider {
   public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
     String id = DocumentsContract.getDocumentId(uri);
     if ((!id.endsWith("index")
+            && !id.equals("dual-htm")
             && !id.endsWith("script")
             && !id.startsWith("dated-")
             && !id.startsWith("audio-file:")

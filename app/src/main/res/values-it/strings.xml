@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="add_folder">"+ Aggiungi cartella"</string>
     <string name="all">"Tutti"</string>
     <string name="app_language">"it"</string>
     <string name="automatic">"Automatico"</string>
@@ -29,7 +28,6 @@
     <string name="discard_confirm">"Vuoi uscire e scartare le modifiche?"</string>
     <string name="discard_exit">"Scarta ed esci"</string>
     <string name="empty_filter">"Prova un altro filtro o modifica la ricerca."</string>
-    <string name="empty_library_body">"Aggiungi una cartella dalla memoria interna o dalla SD."</string>
     <string name="empty_library_title">"La prossima avventura inizia qui."</string>
     <string name="enable">"Attiva"</string>
     <string name="enable_dependencies">"Attiva e includi dipendenze"</string>
@@ -286,4 +284,46 @@
     <string name="keys_modifiers">Modificatori e tasti di blocco</string>
     <string name="keys_punctuation">Simboli e punteggiatura (layout US)</string>
     <string name="keys_numpad">Tastierino numerico</string>
+    <string name="add_games">Aggiungi giochi</string>
+    <string name="choose_scan_folder">Scegli una cartella da scansionare</string>
+    <string name="add_single_game">Aggiungi un singolo gioco</string>
+    <string name="empty_library_intro">Scegli una cartella sul dispositivo o sulla scheda SD: troveremo i giochi al suo interno.</string>
+    <string name="import_hint">Seleziona la cartella del gioco, il suo EXE o index.html. L’EXE serve a trovare il gioco web; i programmi Windows non vengono eseguiti.</string>
+    <string name="import_file">Scegli EXE o index.html</string>
+    <string name="import_game_folder">Scegli la cartella del gioco</string>
+    <string name="import_folder_access">Per caricare il gioco e le sue risorse, consenti l’accesso alla cartella che contiene il file selezionato. Scegli quella cartella nella prossima schermata.</string>
+    <string name="import_grant_folder">Consenti accesso alla cartella del gioco</string>
+    <string name="import_wrong_folder">Questa cartella non contiene il file selezionato. Scegli la cartella che lo contiene o una cartella superiore.</string>
+    <string name="import_unsupported">Scegli l’EXE del gioco, index.html o index.htm. Per altri file usa “Scegli la cartella del gioco”.</string>
+    <string name="import_choose_one">Sono stati trovati più giochi. Scegli quello da aggiungere.</string>
+    <string name="import_no_game">Nessun gioco web compatibile trovato. Verifica che il gioco sia estratto e contenga index.html o index.htm.</string>
+    <string name="import_stopped">Ricerca interrotta. Nessun gioco aggiunto.</string>
+    <string name="import_added">Gioco aggiunto</string>
+    <string name="import_already_present">Già presente nella libreria</string>
+    <string name="back_library">Torna alla libreria</string>
+    <string name="welcome">Benvenuto in GamePlayer</string>
+    <string name="welcome_step">Passaggio %1$d di %2$d</string>
+    <string name="welcome_library">Porta i tuoi giochi con te</string>
+    <string name="welcome_library_body">Scegli una cartella nella memoria interna o sulla scheda SD. GamePlayer cerca nelle sottocartelle e si ferma dentro ogni gioco trovato.\n\nPuoi anche aggiungere un singolo gioco scegliendo la sua cartella, l’EXE o index.html. Sono supportati RPG Maker MV, MZ e HTML5. Estrai gli archivi prima di aggiungerli.</string>
+    <string name="welcome_controls">Gioca come preferisci</string>
+    <string name="welcome_controls_body">Naviga con la croce direzionale o la levetta sinistra, conferma con A e torna indietro con B. Nella libreria X cerca, Y ordina e il tasto Menu apre altre opzioni.\n\nI comandi di gioco sono già pronti per Xbox e puoi rimapparli, comprese lettere e altri tasti, per tutti i giochi o per un singolo titolo. I controlli touch appaiono automaticamente se non è collegato un controller.</string>
+    <string name="welcome_personalize">Personalizza la tua esperienza</string>
+    <string name="welcome_personalize_body">Apri il menu di un gioco per gestire comandi, plugin e salvataggi. I trucchi sono disponibili dal menu durante la partita.\n\nScegli la grafica della libreria da Temi. Classico mantiene il design abituale, mentre gli altri temi offrono disposizioni e colori diversi. Puoi riaprire questo tutorial dal menu della libreria quando vuoi.</string>
+    <string name="skip">Salta tutorial</string>
+    <string name="get_started">Vai alla libreria</string>
+    <string name="next">Avanti</string>
+    <string name="tutorial">Guida iniziale</string>
+    <string name="themes">Temi</string>
+    <string name="themes_hint">Scegli la grafica dei menu. I giochi mantengono il proprio aspetto.</string>
+    <string name="theme_classic">Classico</string>
+    <string name="theme_classic_hint">La libreria scura originale, con schede compatte e accenti verdi.</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_aurora_hint">Copertine grandi, schede arrotondate e uno sfondo blu sfumato.</string>
+    <string name="theme_console">Console</string>
+    <string name="theme_console_hint">Righe ampie, bordi netti e dettagli color ambra.</string>
+    <string name="theme_paper">Carta</string>
+    <string name="theme_paper_hint">Una libreria chiara con superfici morbide e dettagli verde bosco.</string>
+    <string name="theme_active">Tema attivo</string>
+    <string name="theme_preview">Titolo del gioco\nRPG Maker MV / MZ · HTML5</string>
+    <string name="theme_selected_name">✓  %1$s</string>
 </resources>

@@ -18,7 +18,7 @@ final class GameScanner {
     boolean cancelled;
   }
 
-  private static final class Folder {
+  static final class Folder {
     final String id, name, path;
 
     Folder(String id, String name, String path) {
@@ -37,43 +37,87 @@ final class GameScanner {
     Set<String> seen = new HashSet<>();
     for (String root : roots) {
       DocumentTree tree = new DocumentTree(context.getContentResolver(), root);
-      ArrayDeque<Folder> pending = new ArrayDeque<>();
-      pending.add(
-          new Folder(tree.root(), tree.root().substring(tree.root().lastIndexOf('/') + 1), ""));
-      while (!pending.isEmpty() && !cancel.get()) {
-        Folder folder = pending.removeFirst();
-        String key = tree.tree.getAuthority() + ":" + folder.id;
-        if (!seen.add(key)) continue;
-        try {
-          List<DocumentTree.Entry> entries = tree.children(folder.id);
-          DocumentTree.Entry index = null;
-          for (DocumentTree.Entry e : entries)
-            if (!e.directory()) {
-              if (e.name.equalsIgnoreCase("index.html")) {
-                index = e;
-                break;
-              }
-              if (e.name.equalsIgnoreCase("index.htm")) index = e;
-            }
-          if (index != null) result.games.add(describe(context, tree, folder, index));
-          else
-            for (DocumentTree.Entry e : entries) {
-              if (cancel.get()) break;
-              if (e.directory()) pending.add(new Folder(e.id, e.name, folder.path + "/" + e.name));
-            }
-        } catch (Exception e) {
-          result.errors.add(folder.path + ": " + Ui.message(context, e));
-        }
-        tree.clearCache();
-        result.folders++;
-        listener.progress(result.folders, result.games.size(), folder.path);
-      }
+      scanFolder(
+          context,
+          tree,
+          new Folder(tree.root(), rootName(tree), ""),
+          cancel,
+          listener,
+          seen,
+          result);
     }
     result.cancelled = cancel.get();
     return result;
   }
 
-  private static Game describe(
+  static String rootName(DocumentTree tree) {
+    try (android.database.Cursor cursor =
+        tree.resolver.query(
+            tree.uri(tree.root()),
+            new String[] {android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME},
+            null,
+            null,
+            null)) {
+      if (cursor != null && cursor.moveToFirst() && cursor.getString(0) != null)
+        return cursor.getString(0);
+    } catch (Exception ignored) {
+    }
+    return tree.root().substring(tree.root().lastIndexOf('/') + 1);
+  }
+
+  static Result scanFrom(
+      android.content.Context context,
+      DocumentTree tree,
+      Folder folder,
+      AtomicBoolean cancel,
+      Listener listener) {
+    Result result = new Result();
+    scanFolder(context, tree, folder, cancel, listener, new HashSet<>(), result);
+    result.cancelled = cancel.get();
+    return result;
+  }
+
+  private static void scanFolder(
+      android.content.Context context,
+      DocumentTree tree,
+      Folder first,
+      AtomicBoolean cancel,
+      Listener listener,
+      Set<String> seen,
+      Result result) {
+    ArrayDeque<Folder> pending = new ArrayDeque<>();
+    pending.add(first);
+    while (!pending.isEmpty() && !cancel.get()) {
+      Folder folder = pending.removeFirst();
+      String key = tree.tree.getAuthority() + ":" + folder.id;
+      if (!seen.add(key)) continue;
+      try {
+        List<DocumentTree.Entry> entries = tree.children(folder.id);
+        DocumentTree.Entry index = null;
+        for (DocumentTree.Entry e : entries)
+          if (!e.directory()) {
+            if (e.name.equalsIgnoreCase("index.html")) {
+              index = e;
+              break;
+            }
+            if (e.name.equalsIgnoreCase("index.htm")) index = e;
+          }
+        if (index != null) result.games.add(describe(context, tree, folder, index));
+        else
+          for (DocumentTree.Entry e : entries) {
+            if (cancel.get()) break;
+            if (e.directory()) pending.add(new Folder(e.id, e.name, folder.path + "/" + e.name));
+          }
+      } catch (Exception e) {
+        result.errors.add(folder.path + ": " + Ui.message(context, e));
+      }
+      tree.clearCache();
+      result.folders++;
+      listener.progress(result.folders, result.games.size(), folder.path);
+    }
+  }
+
+  static Game describe(
       android.content.Context context, DocumentTree tree, Folder folder, DocumentTree.Entry entry)
       throws Exception {
     Game game = new Game();

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="add_folder">"+ Add folder"</string>
     <string name="all">"All"</string>
     <string name="app_language">"en"</string>
     <string name="automatic">"Automatic"</string>
@@ -29,7 +28,6 @@
     <string name="discard_confirm">"Exit and discard your changes?"</string>
     <string name="discard_exit">"Discard and exit"</string>
     <string name="empty_filter">"Try another filter or change your search."</string>
-    <string name="empty_library_body">"Add a folder from internal storage or an SD card."</string>
     <string name="empty_library_title">"Your next adventure starts here."</string>
     <string name="enable">"Enable"</string>
     <string name="enable_dependencies">"Enable with dependencies"</string>
@@ -281,4 +279,46 @@
     <string name="keys_modifiers">Modifiers and lock keys</string>
     <string name="keys_punctuation">Symbols and punctuation (US layout)</string>
     <string name="keys_numpad">Numeric keypad</string>
+    <string name="add_games">Add games</string>
+    <string name="choose_scan_folder">Choose a folder to scan</string>
+    <string name="add_single_game">Add one game</string>
+    <string name="empty_library_intro">Choose a folder on your device or SD card: we will find the games inside it.</string>
+    <string name="import_hint">Select the game folder, its EXE or index.html. The EXE helps locate the web game; Windows programs are not run.</string>
+    <string name="import_file">Choose EXE or index.html</string>
+    <string name="import_game_folder">Choose the game folder</string>
+    <string name="import_folder_access">To load the game and its resources, allow access to the folder containing the selected file. Choose that folder in the next screen.</string>
+    <string name="import_grant_folder">Allow access to the game folder</string>
+    <string name="import_wrong_folder">This folder does not contain the selected file. Choose its parent folder or a folder above it.</string>
+    <string name="import_unsupported">Choose the game EXE, index.html or index.htm. For other files, use “Choose the game folder”.</string>
+    <string name="import_choose_one">Several games were found. Choose the one to add.</string>
+    <string name="import_no_game">No compatible web game found. Check that the game is extracted and includes index.html or index.htm.</string>
+    <string name="import_stopped">Search stopped. No game was added.</string>
+    <string name="import_added">Game added</string>
+    <string name="import_already_present">Already in your library</string>
+    <string name="back_library">Back to library</string>
+    <string name="welcome">Welcome to GamePlayer</string>
+    <string name="welcome_step">Step %1$d of %2$d</string>
+    <string name="welcome_library">Bring your games with you</string>
+    <string name="welcome_library_body">Choose a folder in internal storage or on your SD card. GamePlayer searches its subfolders and stops inside each game it finds.\n\nYou can also add one game by selecting its folder, EXE or index.html. RPG Maker MV, MZ and HTML5 games are supported. Extract archives before adding them.</string>
+    <string name="welcome_controls">Play your way</string>
+    <string name="welcome_controls_body">Use the D-pad or left stick to navigate, A to confirm and B to go back. In the library, X searches, Y sorts and the Menu button opens more options.\n\nGame controls are ready for Xbox and can be remapped, including letters and other keys, globally or for each game. Touch controls appear automatically when no controller is connected.</string>
+    <string name="welcome_personalize">Make it yours</string>
+    <string name="welcome_personalize_body">Open a game’s menu to manage its controls, plugins and saves. Cheats are available from the menu during play.\n\nChoose a library theme from Themes. Classic keeps the familiar design, and the other themes offer different layouts and colors. You can reopen this tutorial from the library menu at any time.</string>
+    <string name="skip">Skip tutorial</string>
+    <string name="get_started">Go to library</string>
+    <string name="next">Next</string>
+    <string name="tutorial">Getting started</string>
+    <string name="themes">Themes</string>
+    <string name="themes_hint">Choose a look for your menus. Your games keep their own graphics.</string>
+    <string name="theme_classic">Classic</string>
+    <string name="theme_classic_hint">The original dark library, with compact cards and green accents.</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_aurora_hint">Large covers, rounded cards and a midnight blue gradient.</string>
+    <string name="theme_console">Console</string>
+    <string name="theme_console_hint">Wide rows, crisp edges and warm amber highlights.</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_paper_hint">A bright library with soft surfaces and forest green accents.</string>
+    <string name="theme_active">Active theme</string>
+    <string name="theme_preview">Game title\nRPG Maker MV / MZ · HTML5</string>
+    <string name="theme_selected_name">✓  %1$s</string>
 </resources>

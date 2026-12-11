@@ -23,6 +23,7 @@ public abstract class ControllerActivity extends Activity
 
   @Override
   protected void onCreate(Bundle state) {
+    setTheme(MenuTheme.of(this).style);
     super.onCreate(state);
     if (Build.VERSION.SDK_INT >= 33)
       getOnBackInvokedDispatcher()
@@ -62,6 +63,8 @@ public abstract class ControllerActivity extends Activity
   @Override
   protected void onResume() {
     super.onResume();
+    setTheme(MenuTheme.of(this).style);
+    MenuTheme.of(this).applyWindow(this);
     ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, navHandler);
   }
 

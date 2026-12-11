@@ -46,37 +46,62 @@ final class GameGridAdapter extends BaseAdapter {
     return position;
   }
 
-  static StateListDrawable background() {
+  private StateListDrawable background(MenuTheme theme) {
     StateListDrawable d = new StateListDrawable();
-    d.addState(new int[] {android.R.attr.state_pressed}, Ui.shape(0xff3d513a, Ui.GREEN));
-    d.addState(new int[] {android.R.attr.state_selected}, Ui.shape(0xff2e3c33, Ui.GREEN));
-    d.addState(new int[] {}, Ui.shape(Ui.SURFACE, 0));
+    d.addState(
+        new int[] {android.R.attr.state_pressed},
+        theme.shape(activity, theme.selected, theme.accent));
+    d.addState(
+        new int[] {android.R.attr.state_selected},
+        theme.shape(activity, theme.selected, theme.accent));
+    d.addState(new int[] {}, theme.shape(activity, theme.surface, 0));
     return d;
   }
 
   private static final class Holder {
+    MenuTheme theme;
     ImageView image;
     TextView title, engine, date;
   }
 
   @Override
   public View getView(int position, View recycled, ViewGroup parent) {
+    MenuTheme theme = MenuTheme.of(activity);
     Holder holder;
-    if (recycled == null) {
-      LinearLayout card = Ui.row(activity);
-      card.setBackground(background());
+    if (recycled == null || ((Holder) recycled.getTag()).theme != theme) {
+      LinearLayout card = theme == MenuTheme.AURORA ? Ui.column(activity) : Ui.row(activity);
+      card.setBackground(background(theme));
       card.setPadding(
           Ui.dp(activity, 12), Ui.dp(activity, 10), Ui.dp(activity, 12), Ui.dp(activity, 10));
-      card.setLayoutParams(new AbsListView.LayoutParams(-1, Ui.dp(activity, 100)));
+      card.setLayoutParams(new AbsListView.LayoutParams(-1, Ui.dp(activity, theme.cardHeight)));
       card.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
       holder = new Holder();
+      holder.theme = theme;
       holder.image = new ImageView(activity);
-      holder.image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      holder.image.setScaleType(
+          theme == MenuTheme.AURORA
+              ? ImageView.ScaleType.FIT_CENTER
+              : ImageView.ScaleType.CENTER_CROP);
+      if (theme == MenuTheme.AURORA) {
+        holder.image.setBackground(theme.shape(activity, theme.bg, 0));
+        holder.image.setClipToOutline(true);
+      }
       card.addView(
-          holder.image, new LinearLayout.LayoutParams(Ui.dp(activity, 54), Ui.dp(activity, 54)));
+          holder.image,
+          new LinearLayout.LayoutParams(
+              theme == MenuTheme.AURORA
+                  ? -1
+                  : Ui.dp(activity, theme == MenuTheme.CONSOLE ? 72 : 54),
+              Ui.dp(
+                  activity,
+                  theme == MenuTheme.AURORA ? 86 : theme == MenuTheme.CONSOLE ? 72 : 54)));
       LinearLayout text = Ui.column(activity);
-      LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1);
-      textParams.leftMargin = Ui.dp(activity, 12);
+      LinearLayout.LayoutParams textParams =
+          theme == MenuTheme.AURORA
+              ? new LinearLayout.LayoutParams(-1, 0, 1)
+              : new LinearLayout.LayoutParams(0, -2, 1);
+      textParams.leftMargin = Ui.dp(activity, theme == MenuTheme.AURORA ? 0 : 12);
+      textParams.topMargin = Ui.dp(activity, theme == MenuTheme.AURORA ? 8 : 0);
       card.addView(text, textParams);
       holder.title = Ui.text(activity, "", 15, Ui.TEXT);
       holder.title.setTypeface(null, Typeface.BOLD);

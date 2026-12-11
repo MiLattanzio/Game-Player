@@ -6,10 +6,14 @@ L'interfaccia segue la lingua di Android e usa l'inglese per le lingue non suppo
 
 ## Utilizzo
 
-1. Apri **⋮ → Aggiungi cartella**, seleziona la cartella dei giochi nella memoria interna o sulla SD e scegli **Usa questa cartella**.
+1. Al primo avvio, segui o salta la guida iniziale. Nella libreria vuota premi il pulsante centrale **Scegli una cartella da scansionare**, seleziona una cartella nella memoria interna o sulla SD e scegli **Usa questa cartella**. La stessa azione resta disponibile da **+** e **⋮**.
 2. La ricerca attraversa le sottocartelle fino a trovare `index.html` o `index.htm`. Quando trova il gioco, non scende ulteriormente nei suoi asset e prosegue nelle cartelle sorelle. Ricava motore, titolo, versione e icona da script, `data/System.json`, `package.json` e HTML.
 3. Apri una scheda e scegli **Gioca**. **⋮ → Scansiona cartelle collegate** ripete la ricerca.
 4. Durante il gioco, **Start / Menu** apre pausa, cheat, salvataggi e impostazioni. Il pulsante sullo schermo resta disponibile anche quando è collegato un controller.
+
+**Aggiungi un singolo gioco** permette di scegliere la cartella del gioco oppure il suo EXE, `index.html` o `index.htm`. Partendo dall’EXE, l’app cerca la pagina web nella stessa cartella e nelle sottocartelle, compresa `www`; l’eseguibile Windows non viene eseguito. Se Android non ha già concesso accesso alla cartella, viene chiesto di autorizzarla per leggere anche le risorse. Se vengono trovati più giochi, un elenco permette di aggiungerne soltanto uno. Un titolo già presente viene segnalato senza duplicarlo o modificarne i dati.
+
+**⋮ → Temi** (disponibile anche nelle preferenze) offre **Classico**, il design originale predefinito; **Aurora**, con copertine grandi e sfondo blu sfumato; **Console**, con righe ampie e dettagli ambra; **Carta**, una grafica chiara. La scelta resta memorizzata e riguarda i menu, senza cambiare la grafica dei giochi. Tutte le nuove schermate supportano touch, controller, portrait e landscape. **Guida iniziale** riapre il tutorial quando serve; dopo averlo completato o saltato non appare più automaticamente.
 
 La stessa risorsa viene identificata dal provider di documenti e dall'ID del file, indipendentemente dalla cartella dalla quale viene raggiunta. Scansioni ripetute e radici sovrapposte aggiornano la scheda esistente. Preferiti, nomi personalizzati, data di aggiunta e ultimo avvio vengono conservati. Due copie fisiche diverse di un gioco restano separate, anche se hanno lo stesso titolo.
 

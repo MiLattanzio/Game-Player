@@ -5,6 +5,9 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application android:label="GamePlayer" android:theme="@style/AppTheme" android:icon="@drawable/ic_launcher"
         android:localeConfig="@xml/locales_config" android:allowBackup="false" android:dataExtractionRules="@xml/backup_rules" android:enableOnBackInvokedCallback="true" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:supportsRtl="true">
+        <activity android:name=".ImportActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
+        <activity android:name=".ThemesActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
+        <activity android:name=".OnboardingActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".PluginsActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".EditorActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".PlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize" android:exported="false" />

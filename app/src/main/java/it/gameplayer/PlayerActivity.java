@@ -294,109 +294,38 @@ public final class PlayerActivity extends ControllerActivity {
     cursor = Ui.text(this, "＋", 22, Ui.GREEN);
     cursor.setVisibility(View.GONE);
     touch.addView(cursor, new FrameLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30)));
-    Button menu = Ui.button(this, "☰", this::showMenu);
-    FrameLayout.LayoutParams mlp =
-        new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 46), Gravity.TOP | Gravity.END);
-    mlp.setMargins(6, 6, 6, 6);
-    touch.addView(menu, mlp);
-    handler.post(this::focusGame);
     String mode = getSharedPreferences("settings", 0).getString("touch", "Automatici");
-    if (mode.equals("Nascosti") || (mode.equals("Automatici") && connected())) return;
-    int size = getSharedPreferences("settings", 0).getInt("touchSize", 58);
-    FrameLayout pad = new FrameLayout(this);
-    FrameLayout.LayoutParams plp =
-        new FrameLayout.LayoutParams(
-            Ui.dp(this, size * 3), Ui.dp(this, size * 3), Gravity.BOTTOM | Gravity.START);
-    plp.setMargins(8, 0, 0, 8);
-    touch.addView(pad, plp);
-    touchButton(pad, "↑", "up", size, 1, 0);
-    touchButton(pad, "←", "left", size, 0, 1);
-    touchButton(pad, "→", "right", size, 2, 1);
-    touchButton(pad, "↓", "down", size, 1, 2);
-    FrameLayout buttons = new FrameLayout(this);
-    FrameLayout.LayoutParams blp =
-        new FrameLayout.LayoutParams(
-            Ui.dp(this, size * 3), Ui.dp(this, size * 3), Gravity.BOTTOM | Gravity.END);
-    blp.setMargins(0, 0, 8, 8);
-    touch.addView(buttons, blp);
-    touchButton(buttons, "Y", "menu", size, 1, 0);
-    touchButton(buttons, "X", "shift", size, 0, 1);
-    touchButton(buttons, "B", "cancel", size, 2, 1);
-    touchButton(buttons, "A", "ok", size, 1, 2);
-    LinearLayout shoulders = Ui.row(this);
-    FrameLayout.LayoutParams slp =
-        new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
-    slp.setMargins(8, 6, 0, 0);
-    touch.addView(shoulders, slp);
-    for (String a : new String[] {"pageup", "pagedown"}) {
-      Button b = Ui.button(this, a.equals("pageup") ? "LB" : "RB", () -> {});
-      bindTouch(b, a);
-      shoulders.addView(b, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 46)));
+    boolean showPad = !mode.equals("Nascosti") && !(mode.equals("Automatici") && connected());
+    TouchControls controls =
+        new TouchControls(this, new TouchLayout(this, game.id, null), mapping, showPad, false);
+    for (TouchLayout.Slot slot : controls.slots()) {
+      Button button = controls.button(slot);
+      if (slot == TouchLayout.Slot.MENU) button.setOnClickListener(v -> showMenu());
+      else bindTouch(button, slot);
     }
+    touch.addView(controls, new FrameLayout.LayoutParams(-1, -1));
+    handler.post(this::focusGame);
   }
 
-  private void touchButton(
-      FrameLayout parent, String label, String action, int size, int x, int y) {
-    Button button = Ui.button(this, label, () -> {});
-    button.setAlpha(.7f);
-    bindTouch(button, action);
-    FrameLayout.LayoutParams lp =
-        new FrameLayout.LayoutParams(Ui.dp(this, size - 4), Ui.dp(this, size - 4));
-    lp.leftMargin = Ui.dp(this, x * size);
-    lp.topMargin = Ui.dp(this, y * size);
-    parent.addView(button, lp);
-  }
-
-  private void bindTouch(Button button, String action) {
-    int key;
-    switch (action) {
-      case "ok":
-        key = 96;
-        break;
-      case "cancel":
-        key = 97;
-        break;
-      case "shift":
-        key = 99;
-        break;
-      case "menu":
-        key = 100;
-        break;
-      case "pageup":
-        key = 102;
-        break;
-      case "pagedown":
-        key = 103;
-        break;
-      case "up":
-        key = 19;
-        break;
-      case "down":
-        key = 20;
-        break;
-      case "left":
-        key = 21;
-        break;
-      default:
-        key = 22;
-    }
-    final String mapped = mapping.action(key);
+  private void bindTouch(Button button, TouchLayout.Slot slot) {
+    String source = "touch:" + slot.id;
+    String mapped = slot.action(mapping);
     boolean[] fromTouch = {false};
     button.setOnClickListener(v -> {
       if (!fromTouch[0]) {
-        action("touch:" + action, mapped, true);
-        action("touch:" + action, mapped, false);
+        action(source, mapped, true);
+        action(source, mapped, false);
       }
     });
     button.setOnTouchListener((v, e) -> {
       if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-        action("touch:" + action, mapped, true);
+        action(source, mapped, true);
         v.setPressed(true);
         return true;
       }
       if (e.getActionMasked() == MotionEvent.ACTION_UP
           || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-        action("touch:" + action, mapped, false);
+        action(source, mapped, false);
         v.setPressed(false);
         if (e.getActionMasked() == MotionEvent.ACTION_UP) {
           fromTouch[0] = true;

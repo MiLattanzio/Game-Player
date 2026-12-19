@@ -111,8 +111,12 @@ final class InputMapping {
   }
 
   String generalAction(int key) {
+    return general.getString("key_" + key, defaultAction(key));
+  }
+
+  static String defaultAction(int key) {
     for (int i = 0; i < BUTTONS.length; i++)
-      if (BUTTONS[i] == key) return general.getString("key_" + key, DEFAULTS[i]);
+      if (BUTTONS[i] == key) return DEFAULTS[i];
     return "none";
   }
 

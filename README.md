@@ -43,6 +43,12 @@ Sono rimappabili pulsanti, trigger, D-pad e direzioni degli stick. Il selettore 
 
 Lo stick destro può passare da puntatore a pulsanti rimappabili. I controlli touch seguono il profilo del gioco. **Ripristina mappatura Xbox** nelle preferenze generali ripristina i comandi standard, la modalità puntatore e la zona morta al 25%. La navigazione dei menu mantiene A/B standard anche quando vengono cambiati i comandi del gioco.
 
+Apri **Personalizza pulsanti su schermo** nelle preferenze generali o nei **Controlli del gioco**. Trascina un pulsante e usa il cursore o i tasti − e + per ridimensionarlo. Tocca la griglia per spostare il pannello o scegli un pulsante dall’elenco se è coperto. Puoi ruotare l’anteprima e salvare disposizioni distinte per verticale e orizzontale. **Ripristina** agisce sul singolo pulsante o su tutto l’orientamento visualizzato. Se assegni la lettera Z ad A, in partita vedrai Z.
+
+Con **Aggiungi pulsante** scegli un’azione di gioco o un tasto della tastiera. Con **Rimuovi pulsante** lo togli dallo schermo senza modificare il controller. Per recuperarlo scegli di nuovo lo stesso tasto oppure, per i comandi standard, usa **Mostra di nuovo** in fondo all’elenco. Il pulsante ☰ resta disponibile per aprire il menu di pausa.
+
+Con il controller usa LB/RB per scegliere il pulsante oppure A per aprire l’elenco, aggiungere o rimuovere un comando. Spostalo con la croce direzionale o la levetta sinistra, ridimensionalo con X/Y e ruota l’anteprima con R3. Premi Start per salvare, Select per ripristinare o B per uscire.
+
 Stick, D-pad e pulsanti funzionano anche nella libreria, nei dialoghi e negli editor. Negli editor, sinistra/destra modifica il campo numerico selezionato. Zona morta e dimensione touch sono configurabili. I controlli touch appaiono automaticamente quando non viene rilevato un controller; è possibile forzarli visibili o nasconderli. Rotazione automatica o orientamento bloccato nelle impostazioni del player.
 
 Nella libreria: **A** apre le azioni del gioco, **B** torna indietro o rimuove il filtro, **X** cerca, **Y** ordina, **LB/RB** cambia filtro e **Start/Select** apre gli strumenti. D-pad e stick spostano la selezione fra schede e barra; la selezione resta visibile e viene conservata durante la rotazione.

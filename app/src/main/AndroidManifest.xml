@@ -11,6 +11,7 @@
         <activity android:name=".PluginsActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".EditorActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".PlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize" android:exported="false" />
+        <activity android:name=".TouchLayoutActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".SettingsActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="false" />
         <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:exported="true">
             <intent-filter>

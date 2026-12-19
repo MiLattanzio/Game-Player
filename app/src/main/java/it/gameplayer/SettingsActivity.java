@@ -186,6 +186,13 @@ public final class SettingsActivity extends ControllerActivity {
               () -> startActivity(new Intent(this, SettingsActivity.class))));
     Ui.add(
         body,
+        Ui.button(this, getString(R.string.touch_layout), () -> {
+          Intent edit = new Intent(this, TouchLayoutActivity.class);
+          if (game != null) edit.putExtra("game", game.id);
+          startActivity(edit);
+        }));
+    Ui.add(
+        body,
         Ui.text(
             this,
             getString(game == null ? R.string.controls_general_hint : R.string.controls_game_hint),
@@ -272,6 +279,7 @@ public final class SettingsActivity extends ControllerActivity {
                       R.string.controls_reset,
                       (d, w) -> {
                         mapping.reset();
+                        if (game != null) TouchLayout.clearGame(this, game.id);
                         render();
                       })
                   .setNegativeButton(R.string.cancel, null)
@@ -314,31 +322,13 @@ public final class SettingsActivity extends ControllerActivity {
   }
 
   private void chooseAction(int button, int group) {
-    List<String> actions = new ArrayList<>();
-    if (group == 0) actions.addAll(Arrays.asList(InputMapping.ACTIONS));
-    else
-      for (KeyboardKeys.Key key : keyboard.keys)
-        if (key.group.equals(KeyboardKeys.GROUPS[group - 1])) actions.add(key.action());
-    String[] labels =
-        actions.stream().map(action -> keyboard.label(this, action)).toArray(String[]::new);
-    AlertDialog dialog =
-        new PadDialog.Builder(this)
-            .setTitle(
-                getString(InputMapping.NAMES[button])
-                    + " · "
-                    + getString(
-                        group == 0 ? R.string.keys_actions : KeyboardKeys.LABELS[group - 1]))
-            .setSingleChoiceItems(
-                labels,
-                actions.indexOf(mapping.action(InputMapping.BUTTONS[button])),
-                (d, index) -> {
-                  mapping.set(InputMapping.BUTTONS[button], actions.get(index));
-                  d.dismiss();
-                  render();
-                })
-            .setNegativeButton(R.string.back, (d, w) -> chooseGroup(button))
-            .create();
-    dialog.setOnCancelListener(d -> chooseGroup(button));
-    dialog.show();
+    int code = InputMapping.BUTTONS[button];
+    keyboard.chooseAction(
+        this, getString(InputMapping.NAMES[button]), group, mapping.action(code),
+        () -> chooseGroup(button),
+        action -> {
+          mapping.set(code, action);
+          render();
+        });
   }
 }

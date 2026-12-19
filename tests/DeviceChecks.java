@@ -1545,6 +1545,153 @@ public final class DeviceChecks extends Instrumentation {
     }
   }
 
+  private void testLayoutProfiles(Context context) {
+    TouchLayout.Slot a = TouchLayout.Slot.A, b = TouchLayout.Slot.B;
+    TouchLayout general = new TouchLayout(context, null, null);
+    general.move(a, 1600, 900, 200, 125);
+    general.save();
+    TouchLayout first = new TouchLayout(context, "fixture-one", null);
+    android.graphics.Rect portrait = first.bounds(a, 900, 1600);
+    first.resize(a, 1600, 900, 72);
+    first.move(a, 1600, 900, 350, 240);
+    check(new TouchLayout(context, "fixture-one", null).bounds(a, 1600, 900).left == 200,
+        "unsaved layout changes are private to the editor");
+    first = new TouchLayout(context, "fixture-one", first.snapshot());
+    first.save();
+    general.move(a, 1600, 900, 120, 25);
+    general.move(b, 1600, 900, 40, 35);
+    general.save();
+    first = new TouchLayout(context, "fixture-one", null);
+    TouchLayout second = new TouchLayout(context, "fixture-two", null);
+    check(first.bounds(a, 1600, 900).left == 350 && first.size(a, 1600, 900) == 72
+            && second.bounds(a, 1600, 900).left == 120
+            && first.bounds(b, 1600, 900).left == 40,
+        "saved positions and sizes override only the customized buttons of one game");
+    check(first.bounds(a, 900, 1600).equals(portrait), "portrait has its own layout");
+    for (TouchLayout.Slot slot : TouchLayout.Slot.STANDARD) {
+      first.resize(slot, 900, 1600, 10000);
+      first.move(slot, 900, 1600, 10000, -40);
+      android.graphics.Rect r = first.bounds(slot, 320, 520);
+      if (r.left < 0 || r.right != 320 || r.top != 0 || r.bottom > 520)
+        throw new AssertionError("offscreen control " + slot);
+    }
+    first.reset(a, true);
+    check(first.bounds(a, 1600, 900).equals(general.bounds(a, 1600, 900))
+            && !first.bounds(a, 900, 1600).equals(portrait),
+        "reset restores inheritance for just the selected orientation");
+    general.add(general.slots.get("key:70"), 1600, 900);
+    general.remove(b, true);
+    general.save();
+    TouchLayout.Slot extra = first.slots.get("key:70");
+    check(first.visible(extra, true) && !first.visible(extra, false) && !first.visible(b, true),
+        "general additions and removals are inherited per orientation");
+    first.remove(extra, true);
+    first.add(b, 1600, 900);
+    first.remove(TouchLayout.Slot.MENU, true);
+    first.save();
+    first = new TouchLayout(context, "fixture-one", null);
+    check(!first.visible(extra, true) && first.visible(b, true)
+            && first.visible(TouchLayout.Slot.MENU, true) && !second.visible(b, true),
+        "game-specific removal, restoration and the pause button survive a reload");
+    first.resetAll(true);
+    check(first.visible(extra, true) && !first.visible(b, true), "reset restores inherited visibility");
+  }
+
+  private void touch(long start, int action, float x, float y) {
+    MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0);
+    event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+    sendPointerSync(event);
+    event.recycle();
+  }
+
+  private void testTouchEditor(Context context, Game game, Activity settings) throws Exception {
+    ActivityMonitor monitor = addMonitor(TouchLayoutActivity.class.getName(), null, false);
+    runOnMainSync(() ->
+        findControl(settings.getWindow().getDecorView(), settings.getString(R.string.touch_layout))
+            .requestFocusFromTouch());
+    key(KeyEvent.KEYCODE_BUTTON_A);
+    Activity editor = monitor.waitForActivityWithTimeout(5000);
+    removeMonitor(monitor);
+    check(editor != null, "Xbox opens the touch editor from the game profile");
+    try {
+      runOnMainSync(() -> editor.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+      SystemClock.sleep(600);
+      waitForIdleSync();
+      TouchControls preview = (TouchControls) field(editor, "preview");
+      android.widget.Button button = preview.button(TouchLayout.Slot.A);
+      check("Z".contentEquals(button.getText()), "the editor shows the assigned key Z");
+      int width = preview.getWidth(), height = preview.getHeight(), original = button.getHeight();
+      int[] origin = new int[2];
+      runOnMainSync(() -> preview.getLocationOnScreen(origin));
+      long start = SystemClock.uptimeMillis();
+      touch(start, MotionEvent.ACTION_DOWN, origin[0] + button.getLeft() + button.getWidth() / 2f,
+          origin[1] + button.getTop() + button.getHeight() / 2f);
+      touch(start, MotionEvent.ACTION_MOVE, origin[0] + width / 2f, origin[1] + height / 2f);
+      touch(start, MotionEvent.ACTION_UP, origin[0] + width / 2f, origin[1] + height / 2f);
+      waitForIdleSync();
+      int left = button.getLeft();
+      check(Math.abs(left + button.getWidth() / 2f - width / 2f) <= 1
+              && Math.abs(button.getTop() + button.getHeight() / 2f - height / 2f) <= 1,
+          "dragging the button moves its hit area");
+      android.graphics.Rect dock = new android.graphics.Rect();
+      ((View) field(editor, "tools")).getHitRect(dock);
+      check(!dock.contains(width / 2, height / 2), "the panel moves away from the button");
+      key(KeyEvent.KEYCODE_DPAD_RIGHT);
+      int shifted = button.getLeft();
+      key(KeyEvent.KEYCODE_BUTTON_Y);
+      check(shifted > left && button.getHeight() > original,
+          "Xbox moves and enlarges the selected button (" + left + " → " + shifted
+              + ", " + original + " → " + button.getHeight() + ")");
+      left = button.getLeft();
+      int size = button.getHeight();
+      key(KeyEvent.KEYCODE_BUTTON_R1);
+      key(KeyEvent.KEYCODE_BUTTON_X);
+      key(KeyEvent.KEYCODE_BUTTON_L1);
+      check(button.getHeight() == size && preview.button(TouchLayout.Slot.B).getHeight() < original,
+          "Xbox selects and resizes individual buttons");
+      for (boolean landscape : new boolean[] {false, true}) {
+        key(KeyEvent.KEYCODE_BUTTON_THUMBR);
+        SystemClock.sleep(650);
+        waitForIdleSync();
+        check((preview.getWidth() > preview.getHeight()) == landscape
+                && (landscape ? button.getLeft() == left : button.getLeft() > preview.getWidth() / 2),
+            "rotation preserves independent touch layouts in " + (landscape ? "landscape" : "portrait"));
+        if ("true".equals(options.getString("screenshots"))) {
+          android.graphics.Bitmap bitmap = getUiAutomation().takeScreenshot();
+          try (FileOutputStream out = new FileOutputStream(
+              new File(context.getCacheDir(), landscape ? "touch-wide.png" : "touch-tall.png"))) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+          }
+          bitmap.recycle();
+        }
+      }
+      key(KeyEvent.KEYCODE_BUTTON_R1);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(windowContains(editor.getString(R.string.touch_select)), "Xbox opens the button list");
+      key(KeyEvent.KEYCODE_DPAD_DOWN);
+      key(KeyEvent.KEYCODE_DPAD_DOWN);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(!preview.button(TouchLayout.Slot.B).isShown(), "Xbox removes the selected touch button");
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(windowContains(editor.getString(R.string.keys_letters)), "Xbox opens Add button");
+      key(KeyEvent.KEYCODE_DPAD_DOWN);
+      key(KeyEvent.KEYCODE_DPAD_DOWN);
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      check(windowContains("A") && windowContains("B"), "touch-only buttons include letters");
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      TouchLayout.Slot added = (TouchLayout.Slot) field(editor, "selected");
+      check(added.id.equals("key:65") && preview.button(added).isShown(),
+          "Xbox adds an independent keyboard button");
+      key(KeyEvent.KEYCODE_BUTTON_START);
+      android.graphics.Rect saved =
+          new TouchLayout(context, game.id, null).bounds(TouchLayout.Slot.A, width, height);
+      check(saved.left == left && saved.height() == size, "Start saves the edited layout");
+    } finally {
+      if (!editor.isFinishing()) runOnMainSync(editor::finish);
+    }
+  }
+
   private void testControls(Context context) throws Exception {
     Set<String> used = new HashSet<>();
     Context isolated =
@@ -1562,6 +1709,7 @@ public final class DeviceChecks extends Instrumentation {
           .clear()
           .putString("key_96", "menu")
           .commit();
+      testLayoutProfiles(isolated);
       InputMapping general = new InputMapping(isolated);
       InputMapping first = new InputMapping(isolated, "fixture-one");
       InputMapping second = new InputMapping(isolated, "fixture-two");
@@ -1681,6 +1829,8 @@ public final class DeviceChecks extends Instrumentation {
         profile.inherit(96);
       }
       profile.set(96, "key:90");
+      TouchLayout.clearGame(context, fixture.id);
+      testTouchEditor(context, fixture, settings);
       runOnMainSync(settings::finish);
       settings = null;
       settingsPreferences.edit().putString("touch", "Sempre visibili").commit();
@@ -1698,12 +1848,33 @@ public final class DeviceChecks extends Instrumentation {
       Activity active = player;
       evaluate(web, "document.getElementById('last').textContent='';true");
       AtomicReference<View> touchButton = new AtomicReference<>();
-      runOnMainSync(() -> touchButton.set(findControl(active.getWindow().getDecorView(), "A")));
-      check(touchButton.get() != null, "touch A is available with always-visible controls");
-      runOnMainSync(() -> touchButton.get().performClick());
+      runOnMainSync(() -> touchButton.set(
+          active.getWindow().getDecorView().findViewWithTag(TouchLayout.Slot.A)));
+      check(touchButton.get() != null
+              && "Z".contentEquals(((android.widget.Button) touchButton.get()).getText()),
+          "the running game displays Z on the remapped A button");
+      ViewGroup pad = (ViewGroup) touchButton.get().getParent();
+      android.graphics.Rect actual = new android.graphics.Rect();
+      touchButton.get().getHitRect(actual);
+      check(actual.equals(new TouchLayout(context, fixture.id, null)
+              .bounds(TouchLayout.Slot.A, pad.getWidth(), pad.getHeight())),
+          "the game uses the saved touch area");
+      int[] origin = new int[2];
+      runOnMainSync(() -> pad.getLocationOnScreen(origin));
+      long start = SystemClock.uptimeMillis();
+      for (int action : new int[] {MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP})
+        touch(start, action, origin[0] + actual.centerX(), origin[1] + actual.centerY());
+      waitForIdleSync();
       check(
           evaluate(web, "document.getElementById('last').textContent==='z / 90'").equals("true"),
           "touch A uses the same game profile");
+      if (pad.getWidth() > pad.getHeight()) {
+        runOnMainSync(() -> findControl(pad, "A").performClick());
+        check(evaluate(web, "document.getElementById('last').textContent==='a / 65'").equals("true")
+                && !pad.findViewWithTag(TouchLayout.Slot.B).isShown()
+                && profile.action(96).equals("key:90"),
+            "added touch keys work independently of the physical controller");
+      }
       ActivityMonitor monitor = addMonitor(SettingsActivity.class.getName(), null, false);
       key(KeyEvent.KEYCODE_BUTTON_START);
       for (int i = 0; i < 8; i++) key(KeyEvent.KEYCODE_DPAD_DOWN);
@@ -1723,8 +1894,10 @@ public final class DeviceChecks extends Instrumentation {
           evaluate(web, "document.getElementById('last').textContent==='a / 65'").equals("true"),
           "returning from settings applies new controls without restarting WebView");
       evaluate(web, "document.getElementById('last').textContent='';true");
-      runOnMainSync(() -> touchButton.set(findControl(active.getWindow().getDecorView(), "A")));
-      check(touchButton.get() != null, "touch controls remain available after settings");
+      runOnMainSync(() -> touchButton.set(
+          active.getWindow().getDecorView().findViewWithTag(TouchLayout.Slot.A)));
+      check("A".contentEquals(((android.widget.Button) touchButton.get()).getText()),
+          "touch label refreshes after settings");
       runOnMainSync(() -> touchButton.get().performClick());
       check(
           evaluate(web, "document.getElementById('last').textContent==='a / 65'").equals("true"),
@@ -1744,6 +1917,7 @@ public final class DeviceChecks extends Instrumentation {
         runOnMainSync(a::finish);
       }
       profile.reset();
+      TouchLayout.clearGame(context, fixture.id);
       if (originalLibrary == null) libraryFile.delete();
       else Io.atomic(libraryFile, originalLibrary);
     }

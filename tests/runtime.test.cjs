@@ -762,6 +762,112 @@ test("animation renderer adaptation leaves other engines and unsupported interfa
   }
 });
 
+function imageFailureFixture(engine = "MV") {
+  const { c } = runtime(engine);
+  const observers = [];
+  c.URL = URL;
+  c.location = new URL("https://fixture.local/www/index.html");
+  c.document.baseURI = c.location.href;
+  c.PerformanceResourceTiming = class {
+    get responseStatus() {
+      return 200;
+    }
+  };
+  c.PerformanceObserver = class {
+    constructor(notify) {
+      this.notify = notify;
+    }
+    observe(options) {
+      assert.equal(options.type, "resource");
+      assert.equal(options.buffered, true);
+      observers.push(this);
+    }
+  };
+  c.Bitmap = class {
+    constructor(name) {
+      this._url = "img/pictures/" + name + ".png";
+      this._loadingState = "decrypting";
+      this._image = { src: "" };
+      this.notifications = 0;
+    }
+    _onError() {
+      this._loadingState = "error";
+    }
+    eraseError() {
+      this._loadingState = "loaded";
+    }
+    isReady() {
+      if (this._loadingState === "error") this.eraseError();
+      return this._loadingState === "loaded";
+    }
+    _callLoadListeners() {
+      this.notifications++;
+    }
+  };
+  const bitmap = new c.Bitmap("empty%20layer");
+  const other = new c.Bitmap("slow");
+  const items = { a: { bitmap }, b: { bitmap: other } };
+  c.ImageManager = { _imageCache: { _items: items } };
+  const missing = {
+    initiatorType: "xmlhttprequest",
+    responseStatus: 404,
+    name: "https://fixture.local/www/img/pictures/empty%20layer.rpgmvp",
+  };
+  return { c, observers, bitmap, other, missing };
+}
+
+test("MV forwards a missing image to the game's error handler exactly once", () => {
+  const { c, observers, bitmap, other, missing } = imageFailureFixture();
+  c.GamePlayer.install();
+  c.GamePlayer.install();
+  assert.equal(observers.length, 1);
+  for (let i = 0; i < 2; i++)
+    observers[0].notify({ getEntries: () => [missing, missing] });
+  assert.equal(bitmap.isReady(), true);
+  assert.equal(bitmap.notifications, 1);
+  assert.equal(other.isReady(), false);
+  assert.equal(other.notifications, 0);
+});
+
+test("slow, successful, unrelated and already resolved images stay untouched", () => {
+  const { c, observers, bitmap, missing } = imageFailureFixture();
+  c.GamePlayer.install();
+  observers[0].notify({
+    getEntries: () => [
+      { ...missing, responseStatus: 200 },
+      { ...missing, responseStatus: 500 },
+      { ...missing, initiatorType: "fetch" },
+      { ...missing, name: missing.name.replace("fixture.", "other.") },
+      { ...missing, name: missing.name.replace("pictures", "tilesets") },
+      { ...missing, name: missing.name.replace("rpgmvp", "png") },
+    ],
+  });
+  assert.equal(bitmap._loadingState, "decrypting");
+  bitmap._image.src = "blob:https://fixture.local/ready";
+  observers[0].notify({ getEntries: () => [missing] });
+  assert.equal(bitmap._loadingState, "decrypting");
+  assert.equal(bitmap.notifications, 0);
+});
+
+test("missing images only notify listeners if the plugin accepted the error", () => {
+  const { c, observers, bitmap, missing } = imageFailureFixture();
+  bitmap.eraseError = () => {};
+  c.GamePlayer.install();
+  observers[0].notify({ getEntries: () => [missing] });
+  assert.equal(bitmap._loadingState, "error");
+  assert.equal(bitmap.notifications, 0);
+});
+
+test("image failure handling requires MV, the plugin and HTTP status reporting", () => {
+  for (const mode of ["MZ", "noPlugin", "noStatus"]) {
+    const { c, observers } = imageFailureFixture(mode === "MZ" ? "MZ" : "MV");
+    if (mode === "noPlugin") delete c.Bitmap.prototype.eraseError;
+    if (mode === "noStatus") delete c.PerformanceResourceTiming;
+    c.GamePlayer.install();
+    assert.equal(observers.length, 0);
+  }
+});
+
 test("image cache preloads from boot and event scripts use weak engine requests", () => {
   const { c } = runtime("MV");
   c.Imported = { Galv_ImageCache: true };

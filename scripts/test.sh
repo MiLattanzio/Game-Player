@@ -7,3 +7,5 @@ javac -d build/tests app/src/main/java/it/gameplayer/UserError.java app/src/main
 java -cp build/tests it.gameplayer.StorageTest
 javac -encoding UTF-8 -d build/tests app/src/main/java/it/gameplayer/ArchiveNames.java tests/ArchiveNamesTest.java
 java -cp build/tests it.gameplayer.ArchiveNamesTest
+javac -encoding UTF-8 -d build/tests app/src/main/java/it/gameplayer/ReleaseVersion.java tests/ReleaseVersionTest.java
+java -cp build/tests it.gameplayer.ReleaseVersionTest

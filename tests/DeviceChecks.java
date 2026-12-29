@@ -35,6 +35,13 @@ public final class DeviceChecks extends Instrumentation {
   public void onStart() {
     try {
       Context context = getTargetContext();
+      if (options != null && "true".equals(options.getString("updatesOnly"))) {
+        testUpdates(context);
+        Bundle result = new Bundle();
+        result.putString("stream", log.toString());
+        finish(Activity.RESULT_OK, result);
+        return;
+      }
       if (options != null && "true".equals(options.getString("libraryExperienceOnly"))) {
         testLibraryExperience(context);
         Bundle result = new Bundle();
@@ -1033,6 +1040,82 @@ public final class DeviceChecks extends Instrumentation {
       for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
         if (containsText(((ViewGroup) view).getChildAt(i), text)) return true;
     return false;
+  }
+
+  private void testUpdates(Context context) throws Exception {
+    String tag = "v999.0.0";
+    JSONObject asset = new JSONObject().put("browser_download_url", ReleaseVersion.apk(tag))
+        .put("state", "uploaded").put("size", 128);
+    JSONObject release = new JSONObject().put("draft", false).put("prerelease", false)
+        .put("tag_name", tag).put("assets", new JSONArray().put(asset));
+    check(AppUpdates.publishedTag(release.toString()).equals(tag), "stable release has an APK");
+    for (String invalid : new String[] {"draft", "prerelease", "otherHost", "incomplete"}) {
+      JSONObject candidate = new JSONObject(release.toString());
+      JSONObject file = candidate.getJSONArray("assets").getJSONObject(0);
+      if (invalid.equals("otherHost")) file.put("browser_download_url", "https://example.org/app.apk");
+      else if (invalid.equals("incomplete")) file.put("state", "open");
+      else candidate.put(invalid, true);
+      try {
+        AppUpdates.publishedTag(candidate.toString());
+        throw new AssertionError("accepted " + invalid);
+      } catch (IOException expected) {
+        check(true, "rejects " + invalid);
+      }
+    }
+    SharedPreferences prefs = context.getSharedPreferences("updates", 0);
+    Map<String, ?> before = prefs.getAll();
+    MainActivity main = null;
+    try {
+      prefs.edit().clear().putBoolean("automatic", false).putString("tag", tag).commit();
+      main = (MainActivity) startActivitySync(new Intent(context, MainActivity.class)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      MainActivity screen = main;
+      AppUpdates updates = (AppUpdates) field(main, "updates");
+      for (int orientation : new int[] {ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+          ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}) {
+        runOnMainSync(() -> screen.setRequestedOrientation(orientation));
+        SystemClock.sleep(500);
+        waitForIdleSync();
+        check(windowContains(main.getString(R.string.updates_hint_available, tag)),
+            "library shows the cached update in orientation " + orientation);
+        key(KeyEvent.KEYCODE_BUTTON_START);
+        for (int i = 0; i < 8; i++) key(KeyEvent.KEYCODE_DPAD_DOWN, 20);
+        key(KeyEvent.KEYCODE_BUTTON_A);
+        check(windowContains(main.getString(R.string.updates_download, tag)),
+            "Xbox opens the update panel in orientation " + orientation);
+        key(KeyEvent.KEYCODE_BUTTON_B);
+      }
+      check(!prefs.contains("attempt"), "disabled automatic checks do not contact GitHub");
+      runOnMainSync(updates::show);
+      waitForIdleSync();
+      key(KeyEvent.KEYCODE_BUTTON_A);
+      for (int i = 0; i < 180 && (Boolean) field(updates, "checking"); i++) SystemClock.sleep(100);
+      waitForIdleSync();
+      check(prefs.getLong("attempt", 0) > 0 && !(Boolean) field(updates, "checking"),
+          "manual update check completes with automatic checks off");
+      if (prefs.getBoolean("failed", false)) {
+        check(tag.equals(updates.available()) && windowContains(main.getString(R.string.updates_failed)),
+            "network errors keep the cached download available");
+      } else {
+        check(!tag.equals(prefs.getString("tag", "")) && ReleaseVersion.validTag(prefs.getString("tag", "")),
+            "GitHub returned a published release");
+      }
+      key(KeyEvent.KEYCODE_BUTTON_B);
+    } finally {
+      if (main != null) {
+        Activity active = main;
+        runOnMainSync(active::finish);
+        waitForIdleSync();
+      }
+      SharedPreferences.Editor restore = prefs.edit().clear();
+      for (Map.Entry<String, ?> entry : before.entrySet()) {
+        Object value = entry.getValue();
+        if (value instanceof Boolean) restore.putBoolean(entry.getKey(), (Boolean) value);
+        if (value instanceof Long) restore.putLong(entry.getKey(), (Long) value);
+        if (value instanceof String) restore.putString(entry.getKey(), (String) value);
+      }
+      restore.commit();
+    }
   }
 
   private void testLibraryMenu() throws Exception {

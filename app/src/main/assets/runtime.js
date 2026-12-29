@@ -209,6 +209,57 @@
     initialize._playerOnDemand = true;
     decorator.drill_initSprite = initialize;
   }
+  let missingImageObserver;
+  function installMissingImageHandling() {
+    if (
+      missingImageObserver ||
+      window.Utils?.RPGMAKER_NAME !== "MV" ||
+      typeof window.Bitmap?.prototype?.eraseError !== "function" ||
+      typeof window.PerformanceObserver !== "function" ||
+      !window.PerformanceResourceTiming ||
+      !("responseStatus" in PerformanceResourceTiming.prototype)
+    )
+      return;
+    // MV can leave a bitmap pending after a 404 without notifying the game's
+    // missing-image plugin. Only forward failures for the exact local image.
+    missingImageObserver = new PerformanceObserver((list) => {
+      const missing = new Set();
+      for (const entry of list.getEntries()) {
+        if (
+          entry.responseStatus !== 404 ||
+          entry.initiatorType !== "xmlhttprequest"
+        )
+          continue;
+        const url = new URL(entry.name);
+        if (
+          url.origin !== location.origin ||
+          !url.pathname.endsWith(".rpgmvp")
+        )
+          continue;
+        url.pathname = url.pathname.replace(/\.rpgmvp$/, ".png");
+        missing.add(url.href);
+      }
+      if (!missing.size) return;
+      const items = window.ImageManager?._imageCache?._items;
+      for (const { bitmap } of Object.values(items || {})) {
+        if (
+          bitmap?._loadingState !== "decrypting" ||
+          !bitmap._image ||
+          bitmap._image.src ||
+          !bitmap._url ||
+          typeof bitmap._onError !== "function" ||
+          typeof bitmap.eraseError !== "function" ||
+          typeof bitmap.isReady !== "function" ||
+          typeof bitmap._callLoadListeners !== "function" ||
+          !missing.has(new URL(bitmap._url, document.baseURI).href)
+        )
+          continue;
+        bitmap._onError();
+        if (bitmap.isReady()) bitmap._callLoadListeners();
+      }
+    });
+    missingImageObserver.observe({ type: "resource", buffered: true });
+  }
   function installImagePreloading() {
     const cache = window.Galv?.CACHE;
     if (
@@ -593,6 +644,7 @@
     }
   }
   function install() {
+    installMissingImageHandling();
     installAnimationLoading();
     installImagePreloading();
     installAudioPlayback();

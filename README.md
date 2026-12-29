@@ -99,7 +99,11 @@ Apri il progetto in Android Studio con SDK 36. La build Gradle usa Android Gradl
 
 Produce `build/local/GamePlayer-debug.apk`, firmato con una chiave di sviluppo locale. Non è una build firmata per la distribuzione in produzione.
 
-Gli APK di distribuzione sono disponibili nelle [release GitHub](https://github.com/MiLattanzio/Game-Player/releases). Il workflow **Release APK** compila l’APK firmato, esegue test e lint e pubblica APK e checksum SHA-256. Versione e codice sono centralizzati in `version.properties`; configurazione della firma e procedura di rilascio sono descritte in [docs/releases.md](docs/releases.md).
+Gli APK di distribuzione sono disponibili nelle [release GitHub](https://github.com/MiLattanzio/Game-Player/releases). Da GamePlayer 0.1.27, apri **⋮ → Aggiornamenti** nella libreria oppure premi **Start** sul controller. **Controlla ora** cerca la versione stabile più recente. Se è disponibile un aggiornamento, puoi leggere le novità e scaricare l’APK. Aprilo con Android per aggiornare l’app senza disinstallarla.
+
+Il controllo automatico è attivo per impostazione predefinita. Quando torni alla libreria, l’app contatta l’API pubblica di GitHub al massimo una volta ogni 24 ore e mostra eventuali aggiornamenti in fondo alla schermata. Non invia titoli, percorsi o salvataggi. Puoi disattivare il controllo giornaliero e continuare a usare la verifica manuale. Download e installazione richiedono un’azione dell’utente.
+
+Il workflow **Release APK** compila l’APK firmato, esegue test e lint e pubblica APK e checksum SHA-256. Versione e codice sono centralizzati in `version.properties`. La [guida al rilascio](docs/releases.md) descrive la configurazione della firma e la procedura di pubblicazione.
 
 ## Verifiche
 

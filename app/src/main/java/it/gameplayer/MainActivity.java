@@ -24,6 +24,7 @@ public final class MainActivity extends ControllerActivity {
   }
 
   private Library library;
+  private AppUpdates updates;
   private GridView grid;
   private GameGridAdapter adapter;
   private TextView status, footer;
@@ -46,6 +47,7 @@ public final class MainActivity extends ControllerActivity {
   @Override
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    updates = new AppUpdates(this, this::updateHint);
     getWindow().setDecorFitsSystemWindows(false);
     getWindow().setStatusBarColor(Ui.BG);
     getWindow().setNavigationBarColor(Ui.BG);
@@ -78,6 +80,7 @@ public final class MainActivity extends ControllerActivity {
       if (renderedTheme != MenuTheme.of(this)) render();
       else renderCards();
       refreshSaveDates();
+      if (OnboardingActivity.completed(this)) updates.checkIfDue();
     }
   }
 
@@ -210,6 +213,8 @@ public final class MainActivity extends ControllerActivity {
     emptyScroll.addView(empty, new ScrollView.LayoutParams(-1, -1));
     content.addView(emptyScroll, new FrameLayout.LayoutParams(-1, -1));
     footer = Ui.text(this, "", 11, Ui.MUTED);
+    footer.setOnClickListener(v -> updates.show());
+    footer.setFocusable(false);
     footer.setSingleLine();
     footer.setEllipsize(TextUtils.TruncateAt.END);
     footer.setGravity(Gravity.CENTER_VERTICAL);
@@ -380,11 +385,16 @@ public final class MainActivity extends ControllerActivity {
     for (int i = 0; i < grid.getChildCount(); i++)
       grid.getChildAt(i)
           .setSelected(adapter.active && grid.getFirstVisiblePosition() + i == selectedIndex);
-    if (footer != null)
-      footer.setText(
-          connected()
-              ? getString(R.string.library_controller_hint)
-              : getString(R.string.library_touch_hint));
+    updateHint();
+  }
+
+  private void updateHint() {
+    if (footer == null) return;
+    String tag = updates.available();
+    footer.setClickable(tag != null);
+    footer.setTextColor(tag == null ? renderedTheme.muted : renderedTheme.accent);
+    if (tag != null) footer.setText(getString(R.string.updates_hint_available, tag));
+    else footer.setText(connected() ? R.string.library_controller_hint : R.string.library_touch_hint);
   }
 
   private void selectGame(int position, boolean focus) {
@@ -490,6 +500,7 @@ public final class MainActivity extends ControllerActivity {
   }
 
   private void menu() {
+    String tag = updates.available();
     new PadDialog.Builder(this)
         .setTitle(R.string.library)
         .setItems(
@@ -499,7 +510,8 @@ public final class MainActivity extends ControllerActivity {
               getString(R.string.rescan),
               getString(R.string.themes),
               getString(R.string.tutorial),
-              getString(R.string.settings_controller)
+              getString(R.string.settings_controller),
+              tag == null ? getString(R.string.updates_title) : getString(R.string.updates_available, tag)
             },
             (dialog, index) -> {
               if (index == 0) pick();
@@ -509,7 +521,8 @@ public final class MainActivity extends ControllerActivity {
                 else scan();
               } else if (index == 3) startActivity(new Intent(this, ThemesActivity.class));
               else if (index == 4) startActivity(new Intent(this, OnboardingActivity.class));
-              else startActivity(new Intent(this, SettingsActivity.class));
+              else if (index == 5) startActivity(new Intent(this, SettingsActivity.class));
+              else updates.show();
             })
         .setNegativeButton(R.string.close, null)
         .show();
@@ -820,6 +833,7 @@ public final class MainActivity extends ControllerActivity {
 
   @Override
   protected void onDestroy() {
+    updates.close();
     cancel.set(true);
     worker.shutdownNow();
     dateGeneration++;

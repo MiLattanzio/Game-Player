@@ -1042,13 +1042,61 @@ public final class DeviceChecks extends Instrumentation {
     return false;
   }
 
+  private void testApkDownload(Context context) throws Exception {
+    ReleaseDownload release = AppUpdates.fetch();
+    File file = File.createTempFile("update-test-", ".apk", context.getCacheDir());
+    try {
+      int[] progress = {-1};
+      release.download(file, percent -> progress[0] = percent);
+      check(file.length() == release.size && progress[0] == 100,
+          "direct APK download from GitHub matches size and SHA-256");
+      android.content.pm.PackageManager pm = context.getPackageManager();
+      int flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES;
+      android.content.pm.PackageInfo current = pm.getPackageInfo(context.getPackageName(), flags);
+      android.content.pm.PackageInfo archive = pm.getPackageArchiveInfo(file.getPath(), flags);
+      check(archive != null && archive.packageName.equals(current.packageName)
+              && release.tag.equals("v" + archive.versionName),
+          "Android reads the expected package and release version");
+      if (archive.getLongVersionCode() <= current.getLongVersionCode()) {
+        try {
+          UpdateInstaller.verify(current, archive, release.tag);
+          throw new AssertionError("Reinstall or downgrade accepted");
+        } catch (SecurityException expected) {
+          check(true, "same or older APK is rejected");
+        }
+      }
+      // Simulate an older installation in memory, without changing the device package.
+      current.setLongVersionCode(1);
+      current.versionName = "0.0.0";
+      UpdateInstaller.verify(current, archive, release.tag);
+      check(true, "published APK matches the installed signing certificate");
+      current.signingInfo = pm.getPackageInfo("android", flags).signingInfo;
+      try {
+        UpdateInstaller.verify(current, archive, release.tag);
+        throw new AssertionError("Unrelated signing certificate accepted");
+      } catch (SecurityException expected) {
+        check(true, "unrelated signing certificate is rejected");
+      }
+      int id = UpdateInstaller.stage(context, file);
+      try {
+        check(pm.getPackageInstaller().getSessionInfo(id) != null,
+            "Android accepts the staged bytes without committing the test session");
+      } finally {
+        UpdateInstaller.abandon(context, id);
+      }
+    } finally {
+      file.delete();
+    }
+  }
+
   private void testUpdates(Context context) throws Exception {
     String tag = "v999.0.0";
     JSONObject asset = new JSONObject().put("browser_download_url", ReleaseVersion.apk(tag))
-        .put("state", "uploaded").put("size", 128);
+        .put("state", "uploaded").put("size", 128)
+        .put("digest", "sha256:0000000000000000000000000000000000000000000000000000000000000000");
     JSONObject release = new JSONObject().put("draft", false).put("prerelease", false)
         .put("tag_name", tag).put("assets", new JSONArray().put(asset));
-    check(AppUpdates.publishedTag(release.toString()).equals(tag), "stable release has an APK");
+    check(AppUpdates.publishedRelease(release.toString()).tag.equals(tag), "stable release has an APK");
     for (String invalid : new String[] {"draft", "prerelease", "otherHost", "incomplete"}) {
       JSONObject candidate = new JSONObject(release.toString());
       JSONObject file = candidate.getJSONArray("assets").getJSONObject(0);
@@ -1056,7 +1104,7 @@ public final class DeviceChecks extends Instrumentation {
       else if (invalid.equals("incomplete")) file.put("state", "open");
       else candidate.put(invalid, true);
       try {
-        AppUpdates.publishedTag(candidate.toString());
+        AppUpdates.publishedRelease(candidate.toString());
         throw new AssertionError("accepted " + invalid);
       } catch (IOException expected) {
         check(true, "rejects " + invalid);
@@ -1083,6 +1131,15 @@ public final class DeviceChecks extends Instrumentation {
         key(KeyEvent.KEYCODE_BUTTON_A);
         check(windowContains(main.getString(R.string.updates_download, tag)),
             "Xbox opens the update panel in orientation " + orientation);
+        if (!context.getPackageManager().canRequestPackageInstalls()) {
+          key(KeyEvent.KEYCODE_DPAD_DOWN);
+          check(((AlertDialog) field(updates, "dialog")).getCurrentFocus() == field(updates, "download"),
+              "Xbox moves from Check now to Download and install");
+          key(KeyEvent.KEYCODE_BUTTON_A);
+          check(windowContains(main.getString(R.string.updates_permission_title)),
+              "Xbox opens the installer permission explanation");
+          key(KeyEvent.KEYCODE_BUTTON_B);
+        }
         key(KeyEvent.KEYCODE_BUTTON_B);
       }
       check(!prefs.contains("attempt"), "disabled automatic checks do not contact GitHub");
@@ -1101,6 +1158,7 @@ public final class DeviceChecks extends Instrumentation {
             "GitHub returned a published release");
       }
       key(KeyEvent.KEYCODE_BUTTON_B);
+      if ("true".equals(options.getString("testDownload"))) testApkDownload(context);
     } finally {
       if (main != null) {
         Activity active = main;

@@ -51,6 +51,12 @@ final class PadDialog {
             list.setSelection(next);
             return;
           }
+          if (list == null && focus instanceof Button
+              && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            int way = key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : View.FOCUS_DOWN;
+            View next = focus.focusSearch(way);
+            if (next instanceof Button && next.requestFocusFromTouch()) return;
+          }
           if (focus instanceof EditText && (key == 21 || key == 22))
             try {
               EditText input = (EditText) focus;

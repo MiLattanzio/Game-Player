@@ -75,6 +75,7 @@ public final class MainActivity extends ControllerActivity {
   @Override
   protected void onResume() {
     super.onResume();
+    updates.resume();
     if (library != null && !scanning) {
       load();
       if (renderedTheme != MenuTheme.of(this)) render();
@@ -86,6 +87,7 @@ public final class MainActivity extends ControllerActivity {
 
   @Override
   protected void onPause() {
+    updates.pause();
     dateGeneration++;
     readingDates = false;
     super.onPause();

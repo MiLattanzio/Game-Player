@@ -99,7 +99,9 @@ Apri il progetto in Android Studio con SDK 36. La build Gradle usa Android Gradl
 
 Produce `build/local/GamePlayer-debug.apk`, firmato con una chiave di sviluppo locale. Non è una build firmata per la distribuzione in produzione.
 
-Gli APK di distribuzione sono disponibili nelle [release GitHub](https://github.com/MiLattanzio/Game-Player/releases). Da GamePlayer 0.1.27, apri **⋮ → Aggiornamenti** nella libreria oppure premi **Start** sul controller. **Controlla ora** cerca la versione stabile più recente. Se è disponibile un aggiornamento, puoi leggere le novità e scaricare l’APK. Aprilo con Android per aggiornare l’app senza disinstallarla.
+Gli APK di distribuzione sono disponibili nelle [release GitHub](https://github.com/MiLattanzio/Game-Player/releases). Nella libreria apri **⋮ → Aggiornamenti** oppure premi **Start** sul controller e scegli **Aggiornamenti**. **Controlla ora** cerca la versione stabile più recente.
+
+Da GamePlayer 0.1.28 puoi scegliere **Scarica e installa** senza aprire il browser. Se Android lo richiede, abilita **Consenti da questa fonte** per GamePlayer e torna all’app. Puoi annullare il download prima che termini. GamePlayer verifica dimensione, SHA-256, nome del pacchetto, versione e firma dell’APK prima di passarlo all’installatore di Android. Conferma l’aggiornamento nella schermata di sistema. Il link alle note di rilascio apre GitHub nel browser.
 
 Il controllo automatico è attivo per impostazione predefinita. Quando torni alla libreria, l’app contatta l’API pubblica di GitHub al massimo una volta ogni 24 ore e mostra eventuali aggiornamenti in fondo alla schermata. Non invia titoli, percorsi o salvataggi. Puoi disattivare il controllo giornaliero e continuare a usare la verifica manuale. Download e installazione richiedono un’azione dell’utente.
 

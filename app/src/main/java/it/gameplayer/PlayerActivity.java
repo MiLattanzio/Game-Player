@@ -501,6 +501,32 @@ public final class PlayerActivity extends ControllerActivity {
 
   public final class PlayerBridge {
     @JavascriptInterface
+    public String readCheatLocks() {
+      return getSharedPreferences("cheat_locks", MODE_PRIVATE).getString(game.id, "[]");
+    }
+
+    @JavascriptInterface
+    public boolean saveCheatLocks(String json) {
+      if (json == null || json.length() > 262144) return false;
+      SharedPreferences.Editor editor = getSharedPreferences("cheat_locks", MODE_PRIVATE).edit();
+      if ("[]".equals(json)) editor.remove(game.id);
+      else editor.putString(game.id, json);
+      editor.apply();
+      return true;
+    }
+
+    @JavascriptInterface
+    public void panelOpened() {
+      runOnUiThread(() -> {
+        if (web == null || menuOpen || isFinishing()) return;
+        panel = true;
+        release();
+        if (touch != null) touch.setVisibility(View.GONE);
+        focusGame();
+      });
+    }
+
+    @JavascriptInterface
     public void panelClosed() {
       runOnUiThread(() -> {
         panel = false;

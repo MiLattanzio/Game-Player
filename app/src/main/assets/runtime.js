@@ -666,7 +666,11 @@
           installMessageNamePalette();
           installBattlePluginState();
         }
-        if (!GamePlayer.paused) return update.apply(this, arguments);
+        if (!GamePlayer.paused) {
+          const result = update.apply(this, arguments);
+          window.PlayerCheats?.update(this);
+          return result;
+        }
         if (window.Utils && Utils.RPGMAKER_NAME === "MV") {
           // MV schedules its next frame inside updateMain, including while the game is paused.
           resetFrameTime(this);

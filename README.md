@@ -69,7 +69,11 @@ Il player non può ricavare automaticamente tutte le dipendenze dei plugin perso
 
 ## Cheat e salvataggi
 
-Il cheat editor modifica la partita MV/MZ in corso: oro, livello, HP/MP/TP, oggetti, armi, armature, switch e variabili. I nomi provengono dal database del gioco. Le modifiche diventano persistenti quando si salva nel gioco.
+Il cheat editor modifica oro, livello, HP/MP/TP, oggetti, armi, armature, switch e variabili della partita MV/MZ in corso. I nomi provengono dal database del gioco. Le modifiche diventano persistenti quando si salva nel gioco.
+
+**Blocca** applica il valore inserito e lo mantiene durante la partita. Puoi cambiare un valore bloccato con **Applica**. **Sblocca** elimina il blocco e lascia il valore attuale. Le variabili possono essere bloccate se contengono numeri interi, testo o valori booleani. Gli oggetti e gli array JSON restano modificabili. Il blocco del livello sospende anche i cambiamenti di esperienza. Bloccare switch o variabili della storia può impedire il completamento di un evento.
+
+GamePlayer ricorda i blocchi separatamente per gioco. Dopo un caricamento o una nuova partita puoi scegliere **Riattiva** oppure **Non ora**. La scheda **Blocchi** mostra quanti sono attivi sul totale salvato e permette di riattivarli singolarmente o rimuoverli. Il controller usa la croce direzionale per spostarsi, **A** per confermare e **B** per uscire.
 
 Il save editor è basato sui formati del progetto RPG Save Editor. Supporta MV LZ-String Base64, MZ zlib con stringa binaria UTF-8 e JSON. Comprende party, bonus statistiche, inventario, switch, variabili e campi avanzati con ricerca e paginazione. Conserva metadati JsonEx, riferimenti e campi sconosciuti dei plugin. Non converte le strutture del salvataggio in classi del runtime.
 

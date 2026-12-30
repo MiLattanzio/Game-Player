@@ -64,6 +64,7 @@ class GameWebClient extends WebViewClient {
           return response("application/javascript", 200, "OK", Ui.webLocale(context));
         if (!asset.equals("i18n.js")
             && !asset.equals("runtime.js")
+            && !asset.equals("cheats.js")
             && !asset.equals("tools.js")
             && !(desktopCompatibility && asset.equals("desktop.js")))
           return response("text/plain", 404, "Not Found", new byte[0]);
@@ -112,6 +113,7 @@ class GameWebClient extends WebViewClient {
                 + (desktopCompatibility ? "<script src=\"/__player/desktop.js\"></script>" : "")
                 + "<script src=\"/__player/keyboard.js\"></script>"
                 + "<script src=\"/__player/runtime.js\"></script><script"
+                + " src=\"/__player/cheats.js\"></script><script"
                 + " src=\"/__player/tools.js\"></script>";
         java.util.regex.Matcher head =
             java.util.regex.Pattern.compile("<head[^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE)

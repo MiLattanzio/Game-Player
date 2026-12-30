@@ -34,6 +34,7 @@ test("locale resolution and interpolation preserve game-supplied text", () => {
 test("editor markup and scripts only reference available translation keys", () => {
   const files = [
     "tools.js",
+    "cheats.js",
     "runtime.js",
     "desktop.js",
     "editor/codec.js",

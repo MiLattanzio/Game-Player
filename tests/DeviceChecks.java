@@ -2140,6 +2140,9 @@ public final class DeviceChecks extends Instrumentation {
       library.merge(fixture);
       library.save();
       testEditor(fixture);
+      SharedPreferences locks = context.getSharedPreferences("cheat_locks", 0);
+      String originalLocks = locks.getString(fixture.id, null);
+      locks.edit().remove(fixture.id).commit();
       Activity player =
           startActivitySync(
               new Intent(context, PlayerActivity.class)
@@ -2186,8 +2189,10 @@ public final class DeviceChecks extends Instrumentation {
                         + ").activeElement.textContent===PlayerI18n.t('party')")
                 .equals("true"),
             "cheat controller navigation uses translated buttons");
-        evaluate(web, "PlayerTools.close();true");
+        testCheatInput(web, shadow);
+        testCheatLocks(web, shadow);
       } finally {
+        locks.edit().putString(fixture.id, originalLocks).commit();
         runOnMainSync(player::finish);
       }
     } finally {
@@ -2200,6 +2205,8 @@ public final class DeviceChecks extends Instrumentation {
     Library library = new Library(getTargetContext());
     library.merge(game);
     library.save();
+    InputMapping mapping = new InputMapping(getTargetContext(), game.id);
+    String previous = mapping.overrides(96) ? mapping.action(96) : null;
     Activity activity =
         startActivitySync(
             new Intent(getTargetContext(), PlayerActivity.class)
@@ -2207,10 +2214,12 @@ public final class DeviceChecks extends Instrumentation {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     WebView web = web(activity);
     try {
+      mapping.set(96, "ok");
       waitFor(web, "!!document.getElementById('counter')");
-      evaluate(web, "localStorage.setItem('counter','0');true");
+      evaluate(web, "localStorage.setItem('counter','0');window.beforeReload=true");
       runOnMainSync(web::reload);
-      waitFor(web, "document.getElementById('counter')?.textContent==='0'");
+      waitFor(web, "!window.beforeReload && document.readyState==='complete'"
+          + " && document.getElementById('counter')?.textContent==='0'");
       runOnMainSync(() -> {
         for (int action : new int[] {0, 1})
           activity.dispatchKeyEvent(
@@ -2229,16 +2238,115 @@ public final class DeviceChecks extends Instrumentation {
       check(
           evaluate(web, "document.getElementById('counter').textContent==='1'").equals("true"),
           "generic HTML5 responds to Xbox A");
+      evaluate(web, "window.beforeReload=true");
       runOnMainSync(web::reload);
-      waitFor(web, "document.getElementById('counter')?.textContent==='1'");
+      waitFor(web, "!window.beforeReload && document.readyState==='complete'"
+          + " && document.getElementById('counter')?.textContent==='1'");
       check(true, "generic HTML5 localStorage survives reload");
     } finally {
+      if (previous == null) mapping.inherit(96);
+      else mapping.set(96, previous);
       runOnMainSync(activity::finish);
       Library clean = new Library(getTargetContext());
       Game entry = clean.find(game.id);
       if (entry != null) clean.games.remove(entry);
       clean.save();
     }
+  }
+
+  private void testCheatInput(WebView web, String shadow) throws Exception {
+    // Reproduce the document listeners that stay active while the game is paused.
+    evaluate(
+        web,
+        "window.panelRoot=" + shadow + ";window.panelLeaks=0;"
+            + "for(const type of ['touchstart','touchmove','keydown','keyup'])"
+            + "document.addEventListener(type,e=>{panelLeaks++;e.preventDefault()},"
+            + "{passive:false});"
+            + "window.itemCount=12;$gameParty.numItems=()=>itemCount;"
+            + "$gameParty.gainItem=(_,delta)=>itemCount+=delta;"
+            + "$dataItems=Array.from({length:50},(_,id)=>({id,name:'Potion'}));"
+            + "panelRoot.querySelectorAll('nav button')[1].click();"
+            + "window.panelList=panelRoot.querySelector('section');panelList.scrollTop=0;true");
+    waitForIdleSync();
+    int[] origin = new int[2];
+    runOnMainSync(() -> web.getLocationOnScreen(origin));
+    float x = origin[0] + web.getWidth() * .5f;
+    float y = origin[1] + web.getHeight() * .8f;
+    long start = SystemClock.uptimeMillis();
+    touch(start, MotionEvent.ACTION_DOWN, x, y);
+    for (int i = 0; i < 10; i++) {
+      SystemClock.sleep(20);
+      y -= web.getHeight() * .05f;
+      touch(start, MotionEvent.ACTION_MOVE, x, y);
+    }
+    SystemClock.sleep(100);
+    touch(start, MotionEvent.ACTION_UP, x, y);
+    SystemClock.sleep(300);
+    check(
+        evaluate(web, "panelList.scrollTop>0 && panelLeaks===0").equals("true"),
+        "touch scrolls cheat rows without triggering game input");
+    evaluate(
+        web,
+        "window.itemField=panelRoot.querySelector('#rows input');"
+            + "window.applyItem=itemField.closest('.row').querySelector('button');"
+            + "itemField.focus();true");
+    sendKeyDownUpSync(KeyEvent.KEYCODE_MOVE_END);
+    sendKeyDownUpSync(KeyEvent.KEYCODE_DEL);
+    sendKeyDownUpSync(KeyEvent.KEYCODE_DEL);
+    check(
+        evaluate(web, "applyItem.click();itemField.value==='' && itemCount===12").equals("true"),
+        "Backspace clears the cheat field and applying a blank leaves the value intact");
+    sendKeyDownUpSync(KeyEvent.KEYCODE_7);
+    check(
+        evaluate(web, "applyItem.click();itemCount===7 && panelLeaks===0").equals("true"),
+        "the edited number applies without leaking keys to the game");
+  }
+
+  private void testCheatLocks(WebView web, String shadow) throws Exception {
+    check(
+        evaluate(web, "applyItem.focus();PlayerTools.navigate(40);PlayerTools.navigate(13);"
+            + "$gameParty.gainItem($dataItems[0],-2);"
+            + "panelRoot.activeElement.textContent===PlayerI18n.t('unlock') && itemCount===7")
+            .equals("true"),
+        "controller locks the edited value and prevents item consumption");
+    evaluate(web, "PlayerTools.close();window.beforeReload=true");
+    runOnMainSync(web::reload);
+    waitFor(web, "!window.beforeReload && !!window.PlayerTools && document.readyState==='complete'");
+    String load = "window.itemCount=2;window.$gameParty={gold:()=>12,maxGold:()=>999,"
+        + "members:()=>[],numItems:()=>itemCount,maxItems:()=>99,"
+        + "gainItem:(_,delta)=>itemCount+=delta};SceneManager.updateMain();true";
+    evaluate(web, "window.$dataItems=[{id:0,name:'Potion'}];window.$dataSystem={};"
+        + "window.Scene_Map=class{isActive(){return true}};"
+        + "window.SceneManager={_scene:new Scene_Map(),updateMain(){}};GamePlayer.install();" + load);
+    evaluate(web, "document.getElementById('counter').focus();true");
+    waitForIdleSync();
+    SystemClock.sleep(120);
+    check(
+        evaluate(web, "GamePlayer.paused && itemCount===2 && (" + shadow
+            + ").activeElement?.textContent===PlayerI18n.t('lock_skip')").equals("true"),
+        "loading offers saved locks without applying them");
+    key(KeyEvent.KEYCODE_BUTTON_A);
+    check(
+        evaluate(web, "SceneManager.updateMain();!GamePlayer.paused && itemCount===2").equals("true"),
+        "declining keeps the loaded value and does not prompt again on the next frame");
+    evaluate(web, "PlayerTools.openCheats();window.panelRoot=" + shadow + ";"
+        + "panelRoot.querySelector('nav button:last-child').click();"
+        + "panelRoot.querySelector('#rows .row button').click();PlayerTools.close();true");
+    check(evaluate(web, "itemCount===7").equals("true"), "saved locks can be restored individually");
+    evaluate(web, load);
+    key(KeyEvent.KEYCODE_DPAD_DOWN);
+    key(KeyEvent.KEYCODE_BUTTON_A);
+    check(
+        evaluate(web, "!GamePlayer.paused && itemCount===7 && PlayerCheats.count()===1")
+            .equals("true"),
+        "Xbox accepts the restore prompt after loading a new session");
+    check(
+        evaluate(web, "PlayerTools.openCheats();window.panelRoot=" + shadow + ";"
+            + "panelRoot.querySelector('nav button:last-child').click();"
+            + "panelRoot.querySelector('#rows .row button').click();PlayerTools.close();"
+            + "$gameParty.gainItem($dataItems[0],-2);itemCount===5 && NativePlayer.readCheatLocks()==='[]'")
+            .equals("true"),
+        "unlocking restores game controls and removes the saved entry");
   }
 
   private String evaluate(WebView web, String script) throws Exception {
